@@ -2,6 +2,10 @@
 
 REX (Reptile Environment Executor) is a pseudo-code coding framework, an object-oriented C or a light C++, for the Raspberry Pi and smaller devices. It is for three things only: writing low-level drivers, managing these drivers, and exposing an interface to them. Unlike C++, it is not meant for everything.
 
+**Target audience:**
+
+Software development managers, from one working for themselves up to a company like IBM.
+
 1. **Object-oriented.**
    - **Objects:** data and the code that works on it belong together, in one unit with its own identity.
    - **Encapsulation:** an object's inner state is hidden; others reach it only through its methods.
@@ -10,7 +14,7 @@ REX (Reptile Environment Executor) is a pseudo-code coding framework, an object-
    - **Inheritance:** a class builds on another class and reuses its code.
    - **Interfaces:** a contract saying which methods an object must have, without saying how.
 2. **Small devices.** Runs on the Raspberry Pi and on smaller devices, down to 32-bit Linux devices. Not on microcontrollers.
-3. **Memory safe.** Through a memory manager only.
+3. **Memory safe.** Everything in REX goes through a memory manager only.
 4. **As open source as Linux.** Under the same licence as Linux, GPL-2.0-only.
 5. **Compiled in two ways.**
    - REX programs are compiled to pseudo-code only.

@@ -10,3 +10,5 @@ Names checked for clashes with existing languages, on the web only, not in trade
 
 - REX: no language today; REXX (IBM, 1979) was originally called REX.
 - Medulla, Limbic, Instinct, Djup, Vakt: no clash found.
+
+Trademark registers, searched on the web only, not in TMview or the USPTO search: no REX trademark for a programming language found. REX word marks exist for software in general, in EUIPO (No. 018945403, Class 9) and USPTO (No. 7414425 and No. 6196265, Class 42; No. 2696900).
