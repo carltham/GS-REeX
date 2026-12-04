@@ -1,8 +1,8 @@
 # Dev
 
-- [architecture/](architecture/README.md): what REX does.
+- [architecture/](architecture/README.md): what REeX does.
   - [README.md](architecture/README.md)
-- [planning/](planning/README.md): how REX is built.
+- [planning/](planning/README.md): how REeX is built.
   - [README.md](planning/README.md)
 - `checks/`: the consistency checks, and how work is done.
   - [1.CHECK-ARCHITECTURE.md](checks/1.CHECK-ARCHITECTURE.md), [2.CHECK-PLANNING.md](checks/2.CHECK-PLANNING.md), [3.CHECK-TASKS.md](checks/3.CHECK-TASKS.md), [4.CHECK-TESTING.md](checks/4.CHECK-TESTING.md), [5.CHECK-DEV.md](checks/5.CHECK-DEV.md), [6.CHECK-CODE.md](checks/6.CHECK-CODE.md), [7.CHECK-LAW.md](checks/7.CHECK-LAW.md)

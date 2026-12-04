@@ -1,0 +1,153 @@
+/* REeX runtime: the memory manager. Trial version.
+ *
+ * Every object is created through reex_new() and freed when its reference
+ * count drops to zero. When memory runs out, the reason is logged, the
+ * application stops, and all its memory is released.
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+#ifndef REEX_H
+#define REEX_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <syslog.h>
+
+typedef void (*reex_fn)(void);
+typedef struct reex_class reex_class;
+
+typedef struct reex_obj {
+    const reex_class *cls;
+    int32_t refs;
+    struct reex_obj *prev, *next; /* list of all live objects */
+} reex_obj;
+
+struct reex_class {
+    const char *name;
+    const reex_class *parent;
+    size_t size;
+    void (*drop)(reex_obj *); /* releases this class's own object fields */
+    const reex_fn *vt;        /* methods, indexed by method number */
+};
+
+static reex_obj *reex_live;
+static size_t reex_used, reex_limit, reex_count;
+
+static void reex_log(const char *msg, const char *where)
+{
+    fflush(stdout);
+    fprintf(stderr, "REeX: %s in %s\n", msg, where);
+    syslog(LOG_ERR, "REeX: %s in %s", msg, where);
+}
+
+/* Release all memory at once and stop. */
+static void reex_stop(int code)
+{
+    reex_obj *o = reex_live;
+    while (o) {
+        reex_obj *next = o->next;
+        free(o);
+        o = next;
+    }
+    reex_live = NULL;
+    reex_used = reex_count = 0;
+    exit(code);
+}
+
+static void reex_fatal(const char *msg, const char *where)
+{
+    reex_log(msg, where);
+    reex_stop(1);
+}
+
+static void reex_init(void)
+{
+    const char *s = getenv("REEX_MEMORY"); /* bytes allowed for objects */
+    reex_limit = s ? (size_t)strtoull(s, NULL, 10) : (size_t)64 << 20;
+}
+
+static reex_obj *reex_new(const reex_class *cls, const char *where)
+{
+    if (reex_used + cls->size > reex_limit)
+        reex_fatal("out of memory", where);
+    reex_obj *o = calloc(1, cls->size);
+    if (!o)
+        reex_fatal("out of memory", where);
+    o->cls = cls;
+    o->refs = 1;
+    o->next = reex_live;
+    if (reex_live)
+        reex_live->prev = o;
+    reex_live = o;
+    reex_used += cls->size;
+    reex_count++;
+    return o;
+}
+
+static inline reex_obj *reex_retain(reex_obj *o)
+{
+    if (o)
+        o->refs++;
+    return o;
+}
+
+static void reex_release(reex_obj *o)
+{
+    if (!o || --o->refs > 0)
+        return;
+    for (const reex_class *c = o->cls; c; c = c->parent)
+        if (c->drop)
+            c->drop(o);
+    if (o->prev)
+        o->prev->next = o->next;
+    else
+        reex_live = o->next;
+    if (o->next)
+        o->next->prev = o->prev;
+    reex_used -= o->cls->size;
+    reex_count--;
+    free(o);
+}
+
+static inline reex_obj *reex_check(reex_obj *o, const char *where)
+{
+    if (!o)
+        reex_fatal("call on an empty object field", where);
+    return o;
+}
+
+static inline int32_t reex_div(int32_t a, int32_t b, const char *where)
+{
+    if (b == 0)
+        reex_fatal("division by zero", where);
+    return a / b;
+}
+
+static inline int32_t reex_mod(int32_t a, int32_t b, const char *where)
+{
+    if (b == 0)
+        reex_fatal("division by zero", where);
+    return a % b;
+}
+
+/* Normal end of the program. Objects still alive here are kept alive by
+ * each other (a reference cycle); they are logged and released. */
+static void reex_exit(void)
+{
+    if (reex_count) {
+        char msg[64];
+        snprintf(msg, sizeof msg, "%zu objects in a reference cycle", reex_count);
+        reex_log(msg, "program end");
+    }
+    reex_stop(0);
+}
+
+static void reex_print_int(int32_t v) { printf("%d\n", (int)v); }
+static void reex_print_float(double v) { printf("%g\n", v); }
+static void reex_print_bool(bool v) { puts(v ? "true" : "false"); }
+static void reex_print_string(const char *v) { puts(v); }
+static void reex_print_obj(reex_obj *o) { printf("<%s>\n", o ? o->cls->name : "empty"); }
+
+#endif

@@ -1,0 +1,19 @@
+// Keeps growing a chain of objects until memory runs out.
+// Run with a small limit: REEX_MEMORY=4096 ./out-of-memory
+
+class Node {
+    private next: Node;
+
+    factory last() { }
+    factory create(next: Node) { this.next = next; }
+}
+
+function main(): void {
+    let head = Node.last();
+    let count = 1;
+    while (true) {
+        head = Node.create(head);
+        count = count + 1;
+        print(count);
+    }
+}

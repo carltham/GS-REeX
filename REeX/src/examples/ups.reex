@@ -1,0 +1,74 @@
+// A UPS seen through an interface: classes, inheritance, polymorphism,
+// factories and automatic freeing.
+
+interface PowerSource {
+    name(): string;
+    charge(): int;
+    onBattery(): bool;
+}
+
+class Ups implements PowerSource {
+    private level: int;
+    private battery: bool;
+
+    factory create(level: int) {
+        this.level = level;
+        this.battery = false;
+    }
+
+    name(): string { return "generic UPS"; }
+    charge(): int { return this.level; }
+    onBattery(): bool { return this.battery; }
+
+    drain(amount: int): void {
+        this.battery = true;
+        this.level = this.level - amount;
+        if (this.level < 0) { this.level = 0; }
+    }
+}
+
+class CyberPower extends Ups {
+    name(): string { return "CyberPower"; }
+
+    // CyberPower reports one percent too high
+    charge(): int { return super.charge() - 1; }
+}
+
+class Monitor {
+    private source: PowerSource;
+    private warnings: int;
+
+    factory watch(source: PowerSource) {
+        this.source = source;
+        this.warnings = 0;
+    }
+
+    check(): void {
+        print(this.source.name());
+        print(this.source.charge());
+        if (this.source.onBattery() && this.source.charge() < 20) {
+            this.warnings = this.warnings + 1;
+            print("warning: battery low");
+        }
+    }
+
+    warningCount(): int { return this.warnings; }
+}
+
+function main(): void {
+    let ups = CyberPower.create(80);
+    let monitor = Monitor.watch(ups);
+    monitor.check();
+
+    let i = 0;
+    while (i < 4) {
+        ups.drain(15);
+        i = i + 1;
+    }
+    monitor.check();
+    print(monitor.warningCount());
+
+    let plain: PowerSource = Ups.create(55);
+    print(plain.name());
+    print(plain.charge());
+}
