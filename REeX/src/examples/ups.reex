@@ -1,5 +1,7 @@
 // A UPS seen through an interface: classes, inheritance, polymorphism,
 // factories and automatic freeing.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 interface PowerSource {
     name(): string;

@@ -4,7 +4,7 @@
  * count drops to zero. When memory runs out, the reason is logged, the
  * application stops, and all its memory is released.
  *
- * SPDX-License-Identifier: GPL-2.0-only
+ * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #ifndef REEX_H
 #define REEX_H

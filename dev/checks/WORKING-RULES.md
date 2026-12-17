@@ -14,7 +14,7 @@ Everything is filtered through KISS.
   - **Approval is explicit:** The developer saying go, do it, write it, or the equivalent, after the change was described.
   - Editing during a discussion destroys work in progress and forces a reset of the whole tree. It has happened repeatedly. Writing a file is the last step, never the first.
 - **Edit only the requested files.** No consistency edits to other files unasked. Report what is wrong elsewhere, and let the developer decide.
-- **Stay in scope.** Documentation work means documentation only: never `REX/src/`, or testing as a side effect.
+- **Stay in scope.** Documentation work means documentation only: never `REeX/src/`, or testing as a side effect.
 
 ## Reporting
 

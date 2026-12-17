@@ -3,7 +3,7 @@
 
 Usage: reexc.py program.reex [-o program] [-c]   (-c: write the C file only)
 
-SPDX-License-Identifier: GPL-2.0-only
+SPDX-License-Identifier: GPL-2.0-or-later
 """
 import os
 import re

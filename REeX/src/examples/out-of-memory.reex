@@ -1,5 +1,7 @@
 // Keeps growing a chain of objects until memory runs out.
 // Run with a small limit: REEX_MEMORY=4096 ./out-of-memory
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 class Node {
     private next: Node;

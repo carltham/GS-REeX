@@ -9,5 +9,7 @@
   - [WORKING-RULES.md](checks/WORKING-RULES.md), [COMMAND-HISTORY.md](checks/COMMAND-HISTORY.md)
 - `tasks/`: the tasks, by step.
   - `todo/`, `verify/`, `done/`, each with `00-setup/`
+- `nut/`: NUT driver sources (usbhid-ups, CyberPower), for reference.
+  - [usbhid-ups.c](nut/usbhid-ups.c), [cps-hid.c](nut/cps-hid.c), [libhid.c](nut/libhid.c), [libusb1.c](nut/libusb1.c)
 - [TODO.md](TODO.md): open items.
 - [TODO-history.md](TODO-history.md): finished TODO items.
