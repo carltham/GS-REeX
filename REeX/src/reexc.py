@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """REeX compiler, trial version: REeX -> C -> native code (via gcc).
 
-Usage: reexc.py program.reex [more.reex ...] [-o program] [-c]   (-c: write the C file only)
+Usage: reexc.py program.rx [-I name=folder]... [-o program] [-c]   (-c: write the C file only)
+
+import "more" is the file more.rx in the same folder. After -I lib=folder, import "lib/more"
+is more.rx in that folder. A file uses only what it declares or imports itself.
 
 SPDX-License-Identifier: GPL-2.0-or-later
 """
@@ -12,7 +15,7 @@ import sys
 
 PRIMS = {"int": "int32_t", "float": "double", "bool": "bool", "string": "const char *", "void": "void"}
 KEYWORDS = {"class", "interface", "extends", "implements", "factory", "function", "let", "if",
-            "else", "while", "return", "this", "super", "true", "false", "private"}
+            "else", "while", "return", "this", "super", "true", "false", "private", "import"}
 
 # The byte buffer: the one built-in class. Name -> (parameters, return type).
 BYTES_FACTORIES = {"create": [("size", "int")], "of": [("text", "string")]}
@@ -107,6 +110,15 @@ class Parser:
         if tok.kind != "id":
             self.err(f"expected a type but found '{tok.text}'", tok)
         return tok.text
+
+    def imports(self):
+        found = []
+        while self.accept("import"):
+            tok = self.next()
+            if tok.kind != "str":
+                self.err(f"expected a file in quotes but found '{tok.text}'", tok)
+            found.append((tok.line, tok.text[1:-1]))
+        return found
 
     def program(self):
         decls = []
@@ -289,10 +301,67 @@ class Parser:
         return e
 
 
+# ---------------------------------------------------------------- imports
+
+class Files:
+    """A program's files: the first one, and all that are imported, each read once."""
+
+    def __init__(self, first, folders):
+        self.folders = folders
+        self.names = {}    # real path -> the name used in messages
+        self.imported = {}  # name -> the names of the files it imports itself
+        self.toks = {}
+        self.decls = []
+        try:
+            self.read(first)
+        except OSError as e:
+            raise CompileError(f"{first}: {e.strerror}")
+        self.home = {d["name"]: d["line"].file for d in self.decls}
+        functions = {d["name"] for d in self.decls if d["kind"] == "function"}
+        for name, toks in self.toks.items():
+            for before, tok in zip([None] + toks, toks):
+                if tok.kind == "id" and tok.text not in functions and not (before and before.text == "."):
+                    self.check(tok.text, tok.line)
+
+    def read(self, name):
+        real = os.path.realpath(name)
+        if real in self.names:
+            return self.names[real]
+        self.names[real] = name
+        with open(name, encoding="utf-8") as f:
+            toks = lex(f.read(), name)
+        self.toks[name] = toks
+        self.imported[name] = set()
+        parser = Parser(toks, name)
+        for line, wanted in parser.imports():
+            self.imported[name].add(self.read(self.find(name, line, wanted)))
+        self.decls += parser.program()
+        return name
+
+    def find(self, name, line, wanted):
+        if wanted.endswith(".rx"):
+            raise CompileError(f"{name}:{line}: an import is written without .rx")
+        first, _, rest = wanted.partition("/")
+        if rest and first in self.folders:
+            path = os.path.join(self.folders[first], rest)
+        else:
+            path = os.path.join(os.path.dirname(name), wanted)
+        path = os.path.normpath(path + ".rx")
+        if not os.path.isfile(path):
+            raise CompileError(f"{name}:{line}: there is no file {path}")
+        return path
+
+    def check(self, name, line):
+        home = self.home.get(name)
+        if home and home != line.file and home not in self.imported[line.file]:
+            raise CompileError(f"{line.file}:{line}: '{name}' is in {home}, which is not imported")
+
+
 # ---------------------------------------------------------------- checker + C generator
 
 class Gen:
-    def __init__(self, decls, fname):
+    def __init__(self, files, fname):
+        self.files, decls = files, files.decls
         self.fname = fname
         self.classes, self.ifaces, self.funcs = {}, {}, {}
         for d in decls:
@@ -512,6 +581,7 @@ class Gen:
                 return self.platform_call(line, e[3])
             if name not in self.funcs:
                 self.err(line, f"unknown function '{name}'")
+            self.files.check(name, line)
             f = self.funcs[name]
             pre, names, post = self.call_args(e[3], f["params"], line, f"function '{name}'")
             call = f"reexf_{name}({', '.join(names)})"
@@ -851,18 +921,21 @@ class Gen:
 
 
 def main(argv):
-    args = [a for i, a in enumerate(argv) if i and not a.startswith("-") and argv[i - 1] != "-o"]
-    if not args:
+    args = [a for i, a in enumerate(argv) if i and not a.startswith("-") and argv[i - 1] not in ("-o", "-I")]
+    if len(args) != 1:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
     src = args[0]
     out = argv[argv.index("-o") + 1] if "-o" in argv else os.path.splitext(src)[0]
     try:
-        decls = []
-        for name in args:
-            with open(name) as f:
-                decls += Parser(lex(f.read(), name), name).program()
-        c = Gen(decls, src).generate()
+        folders = {}
+        for i, a in enumerate(argv[:-1]):
+            if a == "-I":
+                name, equal, folder = argv[i + 1].partition("=")
+                if not name or not equal:
+                    raise CompileError(f"-I needs name=folder but found '{argv[i + 1]}'")
+                folders[name] = folder
+        c = Gen(Files(src, folders), src).generate()
     except CompileError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
