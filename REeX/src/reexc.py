@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """REeX compiler, trial version: REeX -> C -> native code (via gcc).
 
-Usage: reexc.py program.reex [-o program] [-c]   (-c: write the C file only)
+Usage: reexc.py program.reex [more.reex ...] [-o program] [-c]   (-c: write the C file only)
 
 SPDX-License-Identifier: GPL-2.0-or-later
 """
@@ -13,6 +13,11 @@ import sys
 PRIMS = {"int": "int32_t", "float": "double", "bool": "bool", "string": "const char *", "void": "void"}
 KEYWORDS = {"class", "interface", "extends", "implements", "factory", "function", "let", "if",
             "else", "while", "return", "this", "super", "true", "false", "private"}
+
+# The byte buffer: the one built-in class. Name -> (parameters, return type).
+BYTES_FACTORIES = {"create": [("size", "int")], "of": [("text", "string")]}
+BYTES_METHODS = {"length": ([], "int"), "get": ([("at", "int")], "int"),
+                 "set": ([("at", "int"), ("value", "int")], "void")}
 
 
 class CompileError(Exception):
@@ -29,9 +34,15 @@ TOKEN = re.compile(r"""
 """, re.S | re.X)
 
 
+class Line(int):
+    """A line number that knows its file."""
+    file = None
+
+
 class Tok:
-    def __init__(self, kind, text, line):
-        self.kind, self.text, self.line = kind, text, line
+    def __init__(self, kind, text, line, fname):
+        self.kind, self.text, self.line = kind, text, Line(line)
+        self.line.file = fname
 
     def __repr__(self):
         return self.text
@@ -47,10 +58,10 @@ def lex(src, fname):
         if kind == "id" and text in KEYWORDS:
             kind = "kw"
         if kind in ("int", "float", "str", "id", "kw", "op"):
-            toks.append(Tok(kind, text, line))
+            toks.append(Tok(kind, text, line, fname))
         line += text.count("\n")
         pos = m.end()
-    toks.append(Tok("eof", "end of file", line))
+    toks.append(Tok("eof", "end of file", line, fname))
     return toks
 
 
@@ -286,22 +297,23 @@ class Gen:
         self.classes, self.ifaces, self.funcs = {}, {}, {}
         for d in decls:
             table = {"class": self.classes, "interface": self.ifaces, "function": self.funcs}[d["kind"]]
-            if d["name"] in self.classes or d["name"] in self.ifaces or d["name"] in self.funcs or d["name"] in PRIMS:
+            if d["name"] in self.classes or d["name"] in self.ifaces or d["name"] in self.funcs or d["name"] in PRIMS \
+                    or d["name"] in ("Bytes", "platform"):
                 self.err(d["line"], f"'{d['name']}' is declared twice")
             table[d["name"]] = d
         self.tmp = 0
         self.out = []
 
     def err(self, line, msg):
-        raise CompileError(f"{self.fname}:{line}: {msg}")
+        raise CompileError(f"{getattr(line, 'file', self.fname)}:{line}: {msg}")
 
     def where(self, line, what=""):
-        return f'"{os.path.basename(self.fname)}:{line}{" " + what if what else ""}"'
+        return f'"{os.path.basename(getattr(line, 'file', self.fname))}:{line}{" " + what if what else ""}"'
 
     # -- types
 
     def is_obj(self, t):
-        return t in self.classes or t in self.ifaces
+        return t in self.classes or t in self.ifaces or t == "Bytes"
 
     def ctype(self, t):
         return PRIMS[t] if t in PRIMS else "reex_obj *"
@@ -496,6 +508,8 @@ class Gen:
                     tmp, p = self.hold(code, t, owned)
                     return f"({{ {p}reex_print_obj({tmp}); reex_release({tmp}); }})", "void", False
                 return f"reex_print_{t}({code})", "void", False
+            if name == "platform":
+                return self.platform_call(line, e[3])
             if name not in self.funcs:
                 self.err(line, f"unknown function '{name}'")
             f = self.funcs[name]
@@ -540,8 +554,45 @@ class Gen:
             self.err(line, "'%' needs whole numbers")
         return f"({ca} {op} {cb})", t, False
 
+    def platform_call(self, line, args):
+        """platform("name", ...): calls a platform function with ints and byte buffers; returns an int."""
+        if not args or args[0][0] != "str" or not re.fullmatch(r'"[A-Za-z_]\w*"', args[0][2]):
+            self.err(line, "platform needs the function's name as its first argument, for example platform(\"close\", file)")
+        name = args[0][2][1:-1]
+        pre, names, post = "", [], ""
+        for a in args[1:]:
+            code, t, owned = self.expr(a)
+            if t == "Bytes":
+                tmp, p = self.hold(code, t, owned)
+                pre += p
+                post += f"reex_release({tmp}); "
+                names.append(f"(void *)reex_bytes_data({tmp}, {self.where(line, name)})")
+            elif t == "int":
+                names.append(f"({code})")
+            else:
+                self.err(line, f"platform takes only int and Bytes but got {t}")
+        return self.wrap_call(pre, f"(int32_t){name}({', '.join(names)})", post, "int"), "int", False
+
+    def bytes_call(self, line, obj, name, args):
+        if obj == ("name", obj[1], "Bytes"):
+            if name not in BYTES_FACTORIES:
+                self.err(line, f"class 'Bytes' has no factory '{name}'")
+            pre, names, post = self.call_args(args, BYTES_FACTORIES[name], line, f"factory 'Bytes.{name}'")
+            call = f"reex_bytes_{name}({', '.join(names + [self.where(line, 'Bytes.' + name)])})"
+            return self.wrap_call(pre, call, post, "Bytes"), "Bytes", True
+        if name not in BYTES_METHODS:
+            self.err(line, f"'Bytes' has no method '{name}'")
+        params, ret = BYTES_METHODS[name]
+        code, t, owned = self.expr(obj)
+        recv, p = self.hold(code, t, owned)
+        pre, names, post = self.call_args(args, params, line, f"method '{name}'")
+        call = f"reex_bytes_{name}({', '.join([recv] + names + [self.where(line, 'Bytes.' + name)])})"
+        return self.wrap_call(p + pre, call, post + f"reex_release({recv}); ", ret), ret, False
+
     def method_call(self, e):
         _, line, obj, name, args = e
+        if obj[0] == "name" and obj[2] == "Bytes":
+            return self.bytes_call(line, obj, name, args)
         if obj[0] == "name" and obj[2] in self.classes:  # factory: Class.create(...)
             cname = obj[2]
             f, decl = self.find_factory(cname, name)
@@ -554,6 +605,8 @@ class Gen:
         code, t, owned = self.expr(obj)
         if not self.is_obj(t):
             self.err(line, f"'{name}' called on {t}, which is not an object")
+        if t == "Bytes":
+            return self.bytes_call(line, obj, name, args)
         m, _ = self.find_method(t, name)
         if m is None:
             self.err(line, f"'{t}' has no method '{name}'")
@@ -798,16 +851,18 @@ class Gen:
 
 
 def main(argv):
-    args = [a for a in argv[1:] if not a.startswith("-")]
+    args = [a for i, a in enumerate(argv) if i and not a.startswith("-") and argv[i - 1] != "-o"]
     if not args:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
     src = args[0]
     out = argv[argv.index("-o") + 1] if "-o" in argv else os.path.splitext(src)[0]
     try:
-        with open(src) as f:
-            text = f.read()
-        c = Gen(Parser(lex(text, src), src).program(), src).generate()
+        decls = []
+        for name in args:
+            with open(name) as f:
+                decls += Parser(lex(f.read(), name), name).program()
+        c = Gen(decls, src).generate()
     except CompileError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

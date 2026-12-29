@@ -4,16 +4,20 @@
  * count drops to zero. When memory runs out, the reason is logged, the
  * application stops, and all its memory is released.
  *
- * SPDX-License-Identifier: GPL-2.0-or-later
+ * SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
  */
 #ifndef REEX_H
 #define REEX_H
 
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
 #include <syslog.h>
+#include <unistd.h>
 
 typedef void (*reex_fn)(void);
 typedef struct reex_class reex_class;
@@ -68,11 +72,26 @@ static void reex_init(void)
     reex_limit = s ? (size_t)strtoull(s, NULL, 10) : (size_t)64 << 20;
 }
 
-static reex_obj *reex_new(const reex_class *cls, const char *where)
+/* A byte buffer. One zero byte always follows the data, so that a buffer
+ * holding text can be given to a platform function as it is. */
+typedef struct reex_bytes {
+    reex_obj hdr;
+    int32_t length;
+    _Alignas(8) uint8_t data[];
+} reex_bytes;
+
+static const reex_class reexc_Bytes = { "Bytes", NULL, sizeof(reex_bytes), NULL, NULL };
+
+static size_t reex_size(const reex_obj *o)
 {
-    if (reex_used + cls->size > reex_limit)
+    return o->cls->size + (o->cls == &reexc_Bytes ? (size_t)((const reex_bytes *)o)->length + 1 : 0);
+}
+
+static reex_obj *reex_new_sized(const reex_class *cls, size_t size, const char *where)
+{
+    if (size > reex_limit || reex_used > reex_limit - size)
         reex_fatal("out of memory", where);
-    reex_obj *o = calloc(1, cls->size);
+    reex_obj *o = calloc(1, size);
     if (!o)
         reex_fatal("out of memory", where);
     o->cls = cls;
@@ -81,9 +100,14 @@ static reex_obj *reex_new(const reex_class *cls, const char *where)
     if (reex_live)
         reex_live->prev = o;
     reex_live = o;
-    reex_used += cls->size;
+    reex_used += size;
     reex_count++;
     return o;
+}
+
+static reex_obj *reex_new(const reex_class *cls, const char *where)
+{
+    return reex_new_sized(cls, cls->size, where);
 }
 
 static inline reex_obj *reex_retain(reex_obj *o)
@@ -106,7 +130,7 @@ static void reex_release(reex_obj *o)
         reex_live = o->next;
     if (o->next)
         o->next->prev = o->prev;
-    reex_used -= o->cls->size;
+    reex_used -= reex_size(o);
     reex_count--;
     free(o);
 }
@@ -116,6 +140,52 @@ static inline reex_obj *reex_check(reex_obj *o, const char *where)
     if (!o)
         reex_fatal("call on an empty object field", where);
     return o;
+}
+
+static reex_obj *reex_bytes_create(int32_t size, const char *where)
+{
+    if (size < 0)
+        reex_fatal("negative size", where);
+    reex_obj *o = reex_new_sized(&reexc_Bytes, sizeof(reex_bytes) + (size_t)size + 1, where);
+    ((reex_bytes *)o)->length = size;
+    return o;
+}
+
+static reex_obj *reex_bytes_of(const char *text, const char *where)
+{
+    size_t n = strlen(text);
+    if (n > INT32_MAX)
+        reex_fatal("text too long", where);
+    reex_obj *o = reex_bytes_create((int32_t)n, where);
+    memcpy(((reex_bytes *)o)->data, text, n);
+    return o;
+}
+
+static inline uint8_t *reex_bytes_data(reex_obj *o, const char *where)
+{
+    return ((reex_bytes *)reex_check(o, where))->data;
+}
+
+static inline int32_t reex_bytes_length(reex_obj *o, const char *where)
+{
+    return ((reex_bytes *)reex_check(o, where))->length;
+}
+
+static inline uint8_t *reex_bytes_at(reex_obj *o, int32_t at, const char *where)
+{
+    if (at < 0 || at >= reex_bytes_length(o, where))
+        reex_fatal("position outside the buffer", where);
+    return ((reex_bytes *)o)->data + at;
+}
+
+static inline int32_t reex_bytes_get(reex_obj *o, int32_t at, const char *where)
+{
+    return *reex_bytes_at(o, at, where);
+}
+
+static inline void reex_bytes_set(reex_obj *o, int32_t at, int32_t value, const char *where)
+{
+    *reex_bytes_at(o, at, where) = (uint8_t)value;
 }
 
 static inline int32_t reex_div(int32_t a, int32_t b, const char *where)

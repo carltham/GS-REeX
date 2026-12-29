@@ -1,0 +1,27 @@
+Exception to the licence of REeX
+
+A program built with REeX may have any licence, also a closed one. REeX is
+under the GNU General Public License, version 2 or later, in LICENSE. For the
+runtime, everything in REeX/src/runtime/, the exception below is added to it.
+Each file it covers says so in its opening comment:
+
+    SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
+
+The compiler, REeX/src/reexc.py, and the examples are under the licence
+without the exception. The C code that the compiler writes belongs to the
+program it was made from, and is not covered by the compiler's licence.
+
+A file copied from elsewhere keeps its own licence, and the exception does not
+cover it.
+
+The exception, eCos-exception-2.0:
+
+As a special exception, if other files instantiate templates or use macros or
+inline functions from this file, or you compile this file and link it with
+other works to produce a work based on this file, this file does not by itself
+cause the resulting work to be covered by the GNU General Public License.
+However the source code for this file must still be made available in
+accordance with section (3) of the GNU General Public License.
+
+This exception does not invalidate any other reasons why a work based on this
+file might be covered by the GNU General Public License.

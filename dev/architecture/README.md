@@ -36,4 +36,4 @@ Trademark registers, searched on the web only, not in TMview or the USPTO search
 - The same program runs on every platform and uses nothing platform-specific; a driver may.
 - When memory runs out, the memory manager stops the program, logs the reason, and releases all its memory.
 - REeX runs on the Raspberry Pi and smaller devices, down to 32-bit Linux devices, not on microcontrollers.
-- REeX is GPL-2.0-or-later.
+- REeX is GPL-2.0-or-later, with an exception: a program built with REeX may have any licence, also a closed one.

@@ -1,0 +1,16 @@
+// A byte buffer and a platform call: writes a line to standard output.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+function main(): void {
+    let line = Bytes.of("hello, REeX");
+    let whole = Bytes.create(line.length() + 1);
+    let i = 0;
+    while (i < line.length()) {
+        whole.set(i, line.get(i));
+        i = i + 1;
+    }
+    whole.set(i, 10);
+    let written = platform("write", 1, whole, whole.length());
+    print(written);
+}
