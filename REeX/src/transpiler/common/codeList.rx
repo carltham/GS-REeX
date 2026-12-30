@@ -1,0 +1,17 @@
+// Texts with a comma between them.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+
+class CodeList {
+    private all: Text;
+
+    factory create() { this.all = Text.create(); }
+
+    addCode(code: Text): void {
+        if (this.all.length() > 0) { this.all.addLiteral(", "); }
+        this.all.addText(code);
+    }
+    text(): Text { return this.all; }
+}

@@ -1,0 +1,103 @@
+// A list of things with names.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/named"
+import "transpiler/tree/program"
+
+class Names {
+    private count: int;
+    private first: Named;
+    private last: Named;
+
+    factory create() { this.count = 0; }
+
+    addNamed(named: Named): void {
+        if (this.count == 0) { this.first = named; } else { this.last.setNextNamed(named); }
+        this.last = named;
+        this.count = this.count + 1;
+    }
+
+    count(): int { return this.count; }
+
+    // The first; only when count() is above 0. The others follow with nextNamed().
+    firstNamed(): Named { return this.first; }
+
+    has(name: Text): bool { return this.indexOf(name) >= 0; }
+
+    // The number of the first with a name, from 0, or -1.
+    indexOf(name: Text): int {
+        let named = this.first;
+        let i = 0;
+        while (i < this.count) {
+            if (named.name().equals(name)) { return i; }
+            named = named.nextNamed();
+            i = i + 1;
+        }
+        return 0 - 1;
+    }
+
+    // The first with a name; only when has() is true.
+    named(name: Text): Named {
+        let named = this.first;
+        while (!named.name().equals(name)) { named = named.nextNamed(); }
+        return named;
+    }
+
+    // The types, as they are written in the program.
+    types(): Text {
+        let all = CodeList.create();
+        let named = this.first;
+        let left = this.count;
+        while (left > 0) {
+            all.addCode(named.type().text());
+            named = named.nextNamed();
+            left = left - 1;
+        }
+        return all.text();
+    }
+
+    // Stops if a type is not known; place is that of the method.
+    checkTypes(program: Program, place: Place): void {
+        let named = this.first;
+        let left = this.count;
+        while (left > 0) {
+            program.checkType(named.type(), place);
+            named = named.nextNamed();
+            left = left - 1;
+        }
+    }
+
+    // As the parameters of a C function: their types, declarations or names, added to a list.
+    addTypesInC(list: CodeList): void {
+        let named = this.first;
+        let left = this.count;
+        while (left > 0) {
+            list.addCode(named.type().inC());
+            named = named.nextNamed();
+            left = left - 1;
+        }
+    }
+    addDeclarationsInC(list: CodeList): void {
+        let named = this.first;
+        let left = this.count;
+        while (left > 0) {
+            list.addCode(named.type().declares(Form.of("p_$1").with(named.name()).text()));
+            named = named.nextNamed();
+            left = left - 1;
+        }
+    }
+    addNamesInC(list: CodeList): void {
+        let named = this.first;
+        let left = this.count;
+        while (left > 0) {
+            list.addCode(Form.of("p_$1").with(named.name()).text());
+            named = named.nextNamed();
+            left = left - 1;
+        }
+    }
+}

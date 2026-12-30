@@ -1,0 +1,46 @@
+// A list of methods.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/tree/method"
+
+class Methods {
+    private count: int;
+    private first: Method;
+    private last: Method;
+
+    factory create() { this.count = 0; }
+
+    addMethod(method: Method): void {
+        if (this.count == 0) { this.first = method; } else { this.last.setNextMethod(method); }
+        this.last = method;
+        this.count = this.count + 1;
+    }
+
+    count(): int { return this.count; }
+
+    // The first; only when count() is above 0. The others follow with nextMethod().
+    firstMethod(): Method { return this.first; }
+
+    has(name: Text): bool {
+        let method = this.first;
+        let left = this.count;
+        while (left > 0) {
+            if (method.name().equals(name)) { return true; }
+            method = method.nextMethod();
+            left = left - 1;
+        }
+        return false;
+    }
+
+    // Whether one with a name may be called from other classes.
+    hasPublic(name: Text): bool { return this.has(name) && !this.method(name).isHidden(); }
+
+    // The first with a name; only when has() is true.
+    method(name: Text): Method {
+        let method = this.first;
+        while (!method.name().equals(name)) { method = method.nextMethod(); }
+        return method;
+    }
+}

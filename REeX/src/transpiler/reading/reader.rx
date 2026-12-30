@@ -1,0 +1,47 @@
+// Reads the words and signs of a file, one after another, for the parsers.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/reading/token"
+
+class Reader {
+    private token: Token;
+
+    factory from(first: Token) { this.token = first; }
+
+    // The next word or sign, without taking it.
+    peek(): Token { return this.token; }
+    place(): Place { return this.token.place(); }
+    sees(text: string): bool { return this.token.isSign(text); }
+
+    take(): Token {
+        let token = this.token;
+        this.token = token.nextToken();
+        return token;
+    }
+
+    // Takes a sign or word if it is next.
+    accept(text: string): bool {
+        if (!this.sees(text)) { return false; }
+        this.take();
+        return true;
+    }
+
+    expect(text: string): void {
+        if (!this.accept(text)) {
+            this.place().stop(Form.of("expected '$1' but found '$2'").with(Text.of(text)).with(this.token.text()).text());
+        }
+    }
+
+    // Takes a name; what says what it is for, in a message.
+    takeName(what: string): Text {
+        let token = this.take();
+        if (!token.is("id")) {
+            token.place().stop(Form.of("expected a $1 but found '$2'").with(Text.of(what)).with(token.text()).text());
+        }
+        return token.text();
+    }
+}

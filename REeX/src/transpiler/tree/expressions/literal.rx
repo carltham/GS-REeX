@@ -1,0 +1,22 @@
+// A number, or true or false: the same in C.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class Literal extends Expression {
+    private text: Text;
+    private type: string;
+
+    factory of(place: Place, text: Text, type: string) {
+        super.at(place);
+        this.text = text;
+        this.type = type;
+    }
+
+    translate(body: Body): Value { return Value.plain(this.text, this.type); }
+}

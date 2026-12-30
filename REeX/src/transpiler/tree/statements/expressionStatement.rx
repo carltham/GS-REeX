@@ -1,0 +1,25 @@
+// An expression by itself, such as a call.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/statement"
+import "transpiler/writing/body"
+
+class ExpressionStatement extends Statement {
+    private value: Expression;
+
+    factory of(place: Place, value: Expression) {
+        super.at(place);
+        this.value = value;
+    }
+
+    writeTo(body: Body): void {
+        let value = this.value.translate(body);
+        let form = "$1;";
+        if (value.isOwned()) { form = "reex_release($1);"; }
+        body.emit(Form.of(form).with(value.code()).text());
+    }
+}

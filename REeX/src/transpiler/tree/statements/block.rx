@@ -1,0 +1,31 @@
+// The statements between { and }.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "transpiler/tree/statements/statement"
+import "transpiler/writing/body"
+
+class Block {
+    private count: int;
+    private first: Statement;
+    private last: Statement;
+
+    factory create() { this.count = 0; }
+
+    addStatement(statement: Statement): void {
+        if (this.count == 0) { this.first = statement; } else { this.last.setNextStatement(statement); }
+        this.last = statement;
+        this.count = this.count + 1;
+    }
+
+    writeTo(body: Body): void {
+        let statement = this.first;
+        let left = this.count;
+        while (left > 0) {
+            body.comment(statement.place());
+            statement.writeTo(body);
+            statement = statement.nextStatement();
+            left = left - 1;
+        }
+    }
+}

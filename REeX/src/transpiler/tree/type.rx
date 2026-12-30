@@ -1,0 +1,36 @@
+// A type, by its name.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/words"
+
+class Type {
+    private name: Text;
+
+    factory of(name: Text) { this.name = name; }
+    factory called(name: string) { this.name = Text.of(name); }
+
+    text(): Text { return this.name; }
+    is(name: string): bool { return this.name.is(name); }
+    same(other: Type): bool { return this.name.equals(other.text()); }
+
+    isPrimitive(): bool { return Words.of("int float bool string void").has(this.name); }
+    isNumber(): bool { return Words.of("int float").has(this.name); }
+
+    inC(): Text {
+        if (this.is("int")) { return Text.of("int32_t"); }
+        if (this.is("float")) { return Text.of("double"); }
+        if (this.is("string")) { return Text.of("const char *"); }
+        if (this.isPrimitive()) { return this.name; }
+        return Text.of("reex_obj *");
+    }
+
+    // The declaration in C of a variable with the type.
+    declares(variable: Text): Text {
+        let form = "$1 $2";
+        if (this.inC().endsWith("*")) { form = "$1$2"; }
+        return Form.of(form).with(this.inC()).with(variable).text();
+    }
+}

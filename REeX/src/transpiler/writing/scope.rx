@@ -1,0 +1,29 @@
+// The variables of a block, in the scope outside it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/tree/names"
+
+class Scope {
+    private variables: Names;
+    private outer: Scope;
+    private inner: bool;
+
+    factory outermost() { this.variables = Names.create(); }
+    factory within(outer: Scope) {
+        this.variables = Names.create();
+        this.outer = outer;
+        this.inner = true;
+    }
+
+    variables(): Names { return this.variables; }
+    outer(): Scope { return this.outer; }
+    isInner(): bool { return this.inner; }
+
+    // The scope that has a variable; the outermost if none has.
+    scopeOf(name: Text): Scope {
+        if (this.variables.has(name) || !this.inner) { return this; }
+        return this.outer.scopeOf(name);
+    }
+}

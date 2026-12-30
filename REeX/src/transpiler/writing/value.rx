@@ -1,0 +1,35 @@
+// What an expression became: C code and its type. An object is "owned" when the code holds a
+// reference of its own (calls and factories), and only borrowed when it reads a variable or a
+// field. What is owned must be stored or released.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/tree/type"
+
+class Value {
+    private code: Text;
+    private type: Type;
+    private owned: bool;
+
+    factory of(code: Text, type: Type, owned: bool) {
+        this.code = code;
+        this.type = type;
+        this.owned = owned;
+    }
+    factory plain(code: Text, type: string) {
+        this.code = code;
+        this.type = Type.called(type);
+    }
+
+    code(): Text { return this.code; }
+    type(): Type { return this.type; }
+    isOwned(): bool { return this.owned; }
+
+    // Code with a reference of its own.
+    kept(): Text {
+        if (this.owned) { return this.code; }
+        return Form.of("reex_retain($1)").with(this.code).text();
+    }
+}

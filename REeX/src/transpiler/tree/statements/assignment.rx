@@ -1,0 +1,33 @@
+// target = value; An object's variable or field keeps the new value and releases the old one.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/statement"
+import "transpiler/writing/body"
+
+class Assignment extends Statement {
+    private target: Expression;
+    private value: Expression;
+
+    factory of(place: Place, target: Expression, value: Expression) {
+        super.at(place);
+        this.target = target;
+        this.value = value;
+    }
+
+    writeTo(body: Body): void {
+        let target = this.target.target(body, this.place());
+        let value = this.value.translate(body);
+        body.program().need(value.type(), target.type(), this.place(), Text.of("assignment"));
+        if (body.program().isObject(target.type())) {
+            body.emit(Form.of("{ reex_obj *$1 = $2; reex_release($3); $3 = $1; }")
+                .with(body.temporary()).with(value.kept()).with(target.code()).text());
+        } else {
+            body.emit(Form.of("$1 = $2;").with(target.code()).with(value.code()).text());
+        }
+    }
+}

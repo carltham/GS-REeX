@@ -1,0 +1,44 @@
+// if (condition) { }, perhaps with else.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/statements/statement"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+
+class If extends Statement {
+    private condition: Expression;
+    private then: Block;
+    private other: Block;
+    private hasOther: bool;
+
+    factory of(place: Place, condition: Expression, then: Block) {
+        super.at(place);
+        this.condition = condition;
+        this.then = then;
+    }
+    factory otherwise(place: Place, condition: Expression, then: Block, other: Block) {
+        super.at(place);
+        this.condition = condition;
+        this.then = then;
+        this.other = other;
+        this.hasOther = true;
+    }
+
+    writeTo(body: Body): void {
+        let value = this.condition.translate(body);
+        body.program().need(value.type(), Type.called("bool"), this.place(), Text.of("if condition"));
+        body.emit(Form.of("if ($1) {").with(value.code()).text());
+        body.writeInner(this.then);
+        if (this.hasOther) {
+            body.emit(Text.of("} else {"));
+            body.writeInner(this.other);
+        }
+        body.emit(Text.of("}"));
+    }
+}

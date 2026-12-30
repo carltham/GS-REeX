@@ -1,0 +1,136 @@
+// Reads the imports of a file, and the classes and interfaces that it declares.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/reading/reader"
+import "transpiler/reading/statementParser"
+import "transpiler/tree/classDeclaration"
+import "transpiler/tree/declaration"
+import "transpiler/tree/factory"
+import "transpiler/tree/method"
+import "transpiler/tree/named"
+import "transpiler/tree/names"
+import "transpiler/tree/program"
+import "transpiler/tree/type"
+
+class DeclarationParser {
+    private reader: Reader;
+    private statements: StatementParser;
+
+    factory of(reader: Reader) {
+        this.reader = reader;
+        this.statements = StatementParser.of(reader);
+    }
+
+    // The files imported first in the file, as they are written.
+    imports(): Names {
+        let found = Names.create();
+        while (this.reader.accept("import")) {
+            let token = this.reader.take();
+            if (!token.is("str")) {
+                token.place().stop(Form.of("expected a file in quotes but found '$1'").with(token.text()).text());
+            }
+            found.addNamed(Named.of(token.place(), token.text().slice(1, token.text().length() - 1)));
+        }
+        return found;
+    }
+
+    // Adds all that the file declares to the program.
+    declareIn(program: Program): void {
+        while (!this.reader.peek().is("eof")) {
+            let hidden = this.reader.accept("private");
+            let place = this.reader.place();
+            if (this.reader.accept("class")) {
+                let found = this.classDeclared(place);
+                if (hidden) { found.hide(); }
+                program.addClass(found);
+            } else if (this.reader.accept("interface")) {
+                let found = this.interfaceDeclared(place);
+                if (hidden) { found.hide(); }
+                program.addDeclaration(found);
+            } else if (this.reader.sees("function")) {
+                place.stop(Text.of("there are no functions: make it a method of a class"));
+            } else {
+                place.stop(Form.of("expected class or interface but found '$1'").with(this.reader.peek().text()).text());
+            }
+        }
+    }
+
+    private parameters(): Names {
+        let found = Names.create();
+        this.reader.expect("(");
+        if (!this.reader.sees(")")) {
+            let more = true;
+            while (more) {
+                found.addNamed(this.typed(this.reader.takeName("name")));
+                more = this.reader.accept(",");
+            }
+        }
+        this.reader.expect(")");
+        return found;
+    }
+
+    // A name with the type that comes next.
+    private typed(name: Text): Named {
+        let place = this.reader.place();
+        this.reader.expect(":");
+        return Named.typed(place, name, Type.of(this.reader.takeName("type")));
+    }
+
+    private interfaceDeclared(place: Place): Declaration {
+        let found = Declaration.of(place, this.reader.takeName("name"));
+        this.reader.expect("{");
+        while (!this.reader.accept("}")) {
+            let start = this.reader.place();
+            let name = this.reader.takeName("name");
+            let parameters = this.parameters();
+            this.reader.expect(":");
+            found.methods().addMethod(Method.declared(start, name, parameters, Type.of(this.reader.takeName("type"))));
+            this.reader.expect(";");
+        }
+        return found;
+    }
+
+    private classDeclared(place: Place): ClassDeclaration {
+        let found = ClassDeclaration.of(place, this.reader.takeName("name"));
+        if (this.reader.accept("extends")) { found.extend(this.reader.takeName("name")); }
+        if (this.reader.accept("implements")) {
+            let more = true;
+            while (more) {
+                found.interfaces().addNamed(Named.of(place, this.reader.takeName("name")));
+                more = this.reader.accept(",");
+            }
+        }
+        this.reader.expect("{");
+        while (!this.reader.accept("}")) { this.member(found); }
+        return found;
+    }
+
+    // Reads a field, a method or a factory of a class. A field is always private.
+    private member(owner: ClassDeclaration): void {
+        let start = this.reader.place();
+        if (this.reader.accept("factory")) {
+            let name = this.reader.takeName("name");
+            let parameters = this.parameters();
+            owner.factories().addMethod(Factory.of(start, owner.name(), name, parameters, this.statements.block()));
+        } else {
+            let hidden = this.reader.accept("private");
+            let name = this.reader.takeName("name");
+            if (this.reader.sees("(")) {
+                let parameters = this.parameters();
+                this.reader.expect(":");
+                let type = Type.of(this.reader.takeName("type"));
+                let method = Method.of(start, owner.name(), name, parameters, type, this.statements.block());
+                if (hidden) { method.hide(); }
+                owner.methods().addMethod(method);
+            } else {
+                this.reader.expect(":");
+                owner.fields().addNamed(Named.typed(start, name, Type.of(this.reader.takeName("type"))));
+                this.reader.expect(";");
+            }
+        }
+    }
+}

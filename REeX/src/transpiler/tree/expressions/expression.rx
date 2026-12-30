@@ -1,0 +1,37 @@
+// An expression. Each kind builds on this class and translates itself.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class Expression {
+    private place: Place;
+    private following: Expression;
+
+    factory at(place: Place) { this.place = place; }
+
+    place(): Place { return this.place; }
+
+    // Its code in C and its type; stops if a type in it is wrong.
+    translate(body: Body): Value { return Value.plain(Text.create(), "void"); }
+
+    // The name, if it is nothing but a name; otherwise empty.
+    onlyName(): Text { return Text.create(); }
+
+    // The text with its quotes, if it is a text; otherwise empty.
+    onlyString(): Text { return Text.create(); }
+
+    isThis(): bool { return false; }
+
+    // What it is as the target of an assignment.
+    target(body: Body, place: Place): Value {
+        place.stop(Text.of("only a variable or 'this.field' can be assigned to"));
+        return this.translate(body);
+    }
+
+    nextExpression(): Expression { return this.following; }
+    setNextExpression(expression: Expression): void { this.following = expression; }
+}

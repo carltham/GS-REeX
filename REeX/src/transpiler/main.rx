@@ -1,0 +1,38 @@
+// The REeX transpiler, trial version: REeX -> C -> native code (via gcc).
+//
+//   reexc program.rx [-I name=folder]... [-o program] [-c] [-s folder]
+//
+// -c writes the C file only. -s writes C for reading, and nothing else: in a folder that is there,
+// a C file for each .rx file, with the lines of the .rx file in it. gcc is given the program's own.
+//
+// import "more" is the file more.rx in the same folder. After -I lib=folder, import "lib/more"
+// is more.rx in that folder. A file uses only what it declares or imports itself.
+//
+// The transpiler is written in REeX. What it makes of itself with -s is in lib/transpiler, and is
+// all that gcc needs to build it: see build.sh.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/file"
+import "transpiler/common/form"
+import "transpiler/common/path"
+import "transpiler/gcc"
+import "transpiler/options"
+import "transpiler/reading/files"
+import "transpiler/writing/generator"
+
+class Main {
+    factory create() {
+        let options = Options.read(Arguments.read());
+        let generator = Generator.of(Files.read(options.programFile(), options.folders()));
+        if (options.parts().length() > 0) {
+            generator.writeParts(Path.of(options.parts()));
+            platform("reex_end", 0);
+        }
+        let code = Form.of("$1.c").with(options.output()).text();
+        Path.of(code).save(generator.whole());
+        let status = 0;
+        if (!options.isOnlyC()) { status = Gcc.of(code, options.output()).build(); }
+        platform("reex_end", status);
+    }
+}

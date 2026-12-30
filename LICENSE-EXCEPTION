@@ -7,9 +7,10 @@ Each file it covers says so in its opening comment:
 
     SPDX-License-Identifier: GPL-2.0-or-later WITH eCos-exception-2.0
 
-The compiler, REeX/src/reexc.py, and the examples are under the licence
-without the exception. The C code that the compiler writes belongs to the
-program it was made from, and is not covered by the compiler's licence.
+The transpiler, REeX/src/transpiler/ and what is made from it in
+REeX/lib/transpiler/, and the examples are under the licence without the
+exception. The C code that the transpiler writes belongs to the
+program it was made from, and is not covered by the transpiler's licence.
 
 A file copied from elsewhere keeps its own licence, and the exception does not
 cover it.

@@ -1,0 +1,30 @@
+// The name of a variable, or of a class before a factory.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class Name extends Expression {
+    private name: Text;
+
+    factory of(place: Place, name: Text) {
+        super.at(place);
+        this.name = name;
+    }
+
+    onlyName(): Text { return this.name; }
+
+    translate(body: Body): Value {
+        if (body.program().isClass(this.name)) {
+            this.place().stop(Form.of("use a factory to create a $1, for example $1.create()").with(this.name).text());
+        }
+        return body.variable(this.name, this.place());
+    }
+
+    target(body: Body, place: Place): Value { return body.variable(this.name, place); }
+}

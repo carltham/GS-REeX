@@ -1,0 +1,40 @@
+// return; and return value;
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/statement"
+import "transpiler/writing/body"
+
+class Return extends Statement {
+    private value: Expression;
+    private hasValue: bool;
+
+    factory nothing(place: Place) { super.at(place); }
+    factory of(place: Place, value: Expression) {
+        super.at(place);
+        this.value = value;
+        this.hasValue = true;
+    }
+
+    writeTo(body: Body): void {
+        let type = body.inMethod().type();
+        if (body.inMethod().isFactory()) { this.place().stop(Text.of("a factory has no return; it fills in 'this'")); }
+        if (this.hasValue) {
+            if (type.is("void")) { this.place().stop(Text.of("this returns nothing")); }
+            let value = this.value.translate(body);
+            body.program().need(value.type(), type, this.place(), Text.of("return"));
+            let result = body.temporary();
+            body.define(result, value, type);
+            body.releaseAll();
+            body.emit(Form.of("return $1;").with(result).text());
+        } else {
+            if (!type.is("void")) { this.place().stop(Form.of("return needs a $1 value").with(type.text()).text()); }
+            body.releaseAll();
+            body.emit(Text.of("return;"));
+        }
+    }
+}

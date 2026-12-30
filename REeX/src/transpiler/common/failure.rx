@@ -1,0 +1,18 @@
+// Why the transpiler stops.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/file"
+import "REeXPlus/text"
+import "transpiler/common/form"
+
+class Failure {
+    private message: Text;
+
+    factory because(message: Text) { this.message = message; }
+
+    report(): void {
+        Stream.file(2).write(Form.of("error: $1\n").with(this.message).text());
+        platform("reex_end", 1);
+    }
+}

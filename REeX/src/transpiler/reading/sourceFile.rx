@@ -1,0 +1,71 @@
+// An .rx file of the program: its name in messages, its text, and what it imports.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/file"
+import "REeXPlus/text"
+import "transpiler/common/failure"
+import "transpiler/common/form"
+import "transpiler/common/path"
+import "transpiler/reading/lexer"
+import "transpiler/reading/token"
+import "transpiler/tree/names"
+
+class SourceFile {
+    private name: Text;
+    private real: Text;     // the path without links
+    private source: Text;
+    private tokens: Token;
+    private imported: Names;
+    private following: SourceFile;
+    private lineNumber: int;    // the line asked for last, and where it starts
+    private lineStart: int;
+
+    // Reads the file; stops if it cannot.
+    factory read(name: Text) {
+        this.name = name;
+        this.real = Path.of(name).real().text();
+        this.imported = Names.create();
+        this.lineNumber = 1;
+        let file = File.at(name);
+        if (!file.exists()) { this.fail("$1: No such file or directory"); }
+        if (platform("access", name.bytes(), 4) != 0) { this.fail("$1: Permission denied"); } // R_OK
+        if (!file.read()) { this.fail("$1: Is a directory"); }
+        this.source = file.text();
+        this.tokens = Lexer.of(this.source, name).tokens();
+    }
+
+    private fail(form: string): void { Failure.because(Form.of(form).with(this.name).text()).report(); }
+
+    name(): Text { return this.name; }
+    realPath(): Text { return this.real; }
+    firstToken(): Token { return this.tokens; }
+    imported(): Names { return this.imported; }
+
+    // The name of the C file made from it.
+    nameInC(): Text { return Form.of("$1.c").with(Path.of(Path.of(this.name).name()).withoutEnding().text()).text(); }
+
+    // A line of the file, without the space before it.
+    lineAt(number: int): Text {
+        if (number < this.lineNumber) {
+            this.lineNumber = 1;
+            this.lineStart = 0;
+        }
+        while (this.lineNumber < number) {
+            this.lineStart = this.lineEnd(this.lineStart) + 1;
+            this.lineNumber = this.lineNumber + 1;
+        }
+        let start = this.lineStart;
+        while (this.source.at(start) == 32 || this.source.at(start) == 9) { start = start + 1; }
+        return this.source.slice(start, this.lineEnd(start));
+    }
+
+    private lineEnd(start: int): int {
+        let end = start;
+        while (end < this.source.length() && this.source.at(end) != 10) { end = end + 1; }
+        return end;
+    }
+
+    nextFile(): SourceFile { return this.following; }
+    setNextFile(file: SourceFile): void { this.following = file; }
+}

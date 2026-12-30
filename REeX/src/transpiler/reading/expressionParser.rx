@@ -1,0 +1,127 @@
+// Reads expressions.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/common/words"
+import "transpiler/reading/reader"
+import "transpiler/reading/token"
+import "transpiler/tree/expressions/argumentList"
+import "transpiler/tree/expressions/arithmetic"
+import "transpiler/tree/expressions/equality"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/expressions/field"
+import "transpiler/tree/expressions/literal"
+import "transpiler/tree/expressions/logic"
+import "transpiler/tree/expressions/methodCall"
+import "transpiler/tree/expressions/minus"
+import "transpiler/tree/expressions/name"
+import "transpiler/tree/expressions/not"
+import "transpiler/tree/expressions/ordering"
+import "transpiler/tree/expressions/platformCall"
+import "transpiler/tree/expressions/printCall"
+import "transpiler/tree/expressions/stringLiteral"
+import "transpiler/tree/expressions/superCall"
+import "transpiler/tree/expressions/this"
+
+class ExpressionParser {
+    private reader: Reader;
+
+    factory of(reader: Reader) { this.reader = reader; }
+
+    expression(): Expression { return this.level(0); }
+
+    arguments(): ArgumentList {
+        let found = ArgumentList.create();
+        this.reader.expect("(");
+        if (!this.reader.sees(")")) {
+            found.addExpression(this.expression());
+            while (this.reader.accept(",")) { found.addExpression(this.expression()); }
+        }
+        this.reader.expect(")");
+        return found;
+    }
+
+    // The signs with two sides, from those that bind the least.
+    private signs(level: int): Words {
+        if (level == 0) { return Words.of("||"); }
+        if (level == 1) { return Words.of("&&"); }
+        if (level == 2) { return Words.of("== !="); }
+        if (level == 3) { return Words.of("< <= > >="); }
+        if (level == 4) { return Words.of("+ -"); }
+        return Words.of("* / %");
+    }
+
+    private level(level: int): Expression {
+        if (level == 6) { return this.unary(); }
+        let left = this.level(level + 1);
+        while (this.reader.peek().is("op") && this.signs(level).has(this.reader.peek().text())) {
+            let sign = this.reader.take();
+            left = this.binary(level, sign, left, this.level(level + 1));
+        }
+        return left;
+    }
+
+    private binary(level: int, sign: Token, left: Expression, right: Expression): Expression {
+        if (level < 2) { return Logic.of(sign.place(), sign.text(), left, right); }
+        if (level == 2) { return Equality.of(sign.place(), sign.text(), left, right); }
+        if (level == 3) { return Ordering.of(sign.place(), sign.text(), left, right); }
+        return Arithmetic.of(sign.place(), sign.text(), left, right);
+    }
+
+    private unary(): Expression {
+        let place = this.reader.place();
+        if (this.reader.accept("-")) { return Minus.of(place, this.unary()); }
+        if (this.reader.accept("!")) { return Not.of(place, this.unary()); }
+        if (this.reader.accept("super")) {
+            this.reader.expect(".");
+            let name = this.reader.takeName("name");
+            return SuperCall.of(place, name, this.arguments());
+        }
+        return this.members(place, this.primary());
+    }
+
+    // The fields and calls after an object.
+    private members(place: Place, first: Expression): Expression {
+        let object = first;
+        while (this.reader.accept(".")) {
+            let name = this.reader.takeName("name");
+            if (this.reader.sees("(")) {
+                let call = this.reader.place();
+                object = MethodCall.of(call, object, name, this.arguments());
+            } else {
+                object = Field.of(place, object, name);
+            }
+        }
+        return object;
+    }
+
+    private primary(): Expression {
+        let token = this.reader.take();
+        let place = token.place();
+        if (token.is("int")) { return Literal.of(place, token.text(), "int"); }
+        if (token.is("float")) { return Literal.of(place, token.text(), "float"); }
+        if (token.is("str")) { return StringLiteral.of(place, token.text()); }
+        if (token.is("id")) {
+            if (this.reader.sees("(")) { return this.call(place, token.text()); }
+            return Name.of(place, token.text());
+        }
+        if (Words.of("true false").has(token.text())) { return Literal.of(place, token.text(), "bool"); }
+        if (token.isSign("this")) { return This.at(place); }
+        if (!token.isSign("(")) { place.stop(Form.of("unexpected '$1'").with(token.text()).text()); }
+        let inner = this.expression();
+        this.reader.expect(")");
+        return inner;
+    }
+
+    // A call without an object: one of the two that are built in.
+    private call(place: Place, name: Text): Expression {
+        if (name.is("print")) { return PrintCall.of(place, this.arguments()); }
+        if (!name.is("platform")) {
+            place.stop(Form.of("there is no function '$1': a method is called on an object, as in this.$1()").with(name).text());
+        }
+        return PlatformCall.of(place, this.arguments());
+    }
+}

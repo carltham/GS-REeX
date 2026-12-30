@@ -1,0 +1,82 @@
+// A method: its name, parameters, return type and block, and the class that has it. An
+// interface's has no block. A factory builds on it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/names"
+import "transpiler/tree/program"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/type"
+
+class Method {
+    private place: Place;
+    private owner: Text;
+    private name: Text;
+    private parameters: Names;
+    private returned: Type;
+    private block: Block;
+    private hidden: bool;
+    private following: Method;
+
+    factory of(place: Place, owner: Text, name: Text, parameters: Names, returned: Type, block: Block) {
+        this.place = place;
+        this.owner = owner;
+        this.name = name;
+        this.parameters = parameters;
+        this.returned = returned;
+        this.block = block;
+    }
+
+    // A method of an interface.
+    factory declared(place: Place, name: Text, parameters: Names, returned: Type) {
+        this.place = place;
+        this.owner = Text.create();
+        this.name = name;
+        this.parameters = parameters;
+        this.returned = returned;
+    }
+
+    place(): Place { return this.place; }
+    owner(): Text { return this.owner; }
+    name(): Text { return this.name; }
+    parameters(): Names { return this.parameters; }
+    type(): Type { return this.returned; }
+    block(): Block { return this.block; }
+
+    // A private one is only for its own class.
+    hide(): void { this.hidden = true; }
+    isHidden(): bool { return this.hidden; }
+
+    isFactory(): bool { return false; }
+
+    signature(): Text { return Form.of("($1): $2").with(this.parameters.types()).with(this.returned.text()).text(); }
+
+    checkTypes(program: Program, place: Place): void {
+        if (!this.returned.is("void")) { program.checkType(this.returned, place); }
+        this.parameters.checkTypes(program, place);
+    }
+
+    // The name of the C function, and what in a message says where it is.
+    nameInC(): Text { return Form.of("reexm_$1_$2").with(this.owner).with(this.name).text(); }
+    title(): Text { return Form.of("$1.$2").with(this.owner).with(this.nameInC()).text(); }
+
+    // The parameters of the C function.
+    parametersInC(): Text {
+        let all = CodeList.create();
+        all.addCode(Text.of("reex_obj *self"));
+        this.parameters.addDeclarationsInC(all);
+        return all.text();
+    }
+
+    // The first line of the C function.
+    head(): Text {
+        return Form.of("static $1 $2($3)").with(this.type().inC()).with(this.nameInC()).with(this.parametersInC()).text();
+    }
+
+    nextMethod(): Method { return this.following; }
+    setNextMethod(method: Method): void { this.following = method; }
+}

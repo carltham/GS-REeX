@@ -57,20 +57,22 @@ class Monitor {
     warningCount(): int { return this.warnings; }
 }
 
-function main(): void {
-    let ups = CyberPower.create(80);
-    let monitor = Monitor.watch(ups);
-    monitor.check();
+class Main {
+    factory create() {
+        let ups = CyberPower.create(80);
+        let monitor = Monitor.watch(ups);
+        monitor.check();
 
-    let i = 0;
-    while (i < 4) {
-        ups.drain(15);
-        i = i + 1;
+        let i = 0;
+        while (i < 4) {
+            ups.drain(15);
+            i = i + 1;
+        }
+        monitor.check();
+        print(monitor.warningCount());
+
+        let plain: PowerSource = Ups.create(55);
+        print(plain.name());
+        print(plain.charge());
     }
-    monitor.check();
-    print(monitor.warningCount());
-
-    let plain: PowerSource = Ups.create(55);
-    print(plain.name());
-    print(plain.charge());
 }

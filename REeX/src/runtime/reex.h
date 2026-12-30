@@ -214,6 +214,13 @@ static void reex_exit(void)
     reex_stop(0);
 }
 
+/* Ends the program at once with an exit code: platform("reex_end", 1). */
+static int32_t reex_end(int32_t code)
+{
+    reex_stop(code);
+    return 0;
+}
+
 static void reex_print_int(int32_t v) { printf("%d\n", (int)v); }
 static void reex_print_float(double v) { printf("%g\n", v); }
 static void reex_print_bool(bool v) { puts(v ? "true" : "false"); }

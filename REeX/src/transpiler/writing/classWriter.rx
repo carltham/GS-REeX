@@ -1,0 +1,164 @@
+// Writes a class in C: a structure, a method table, and its functions.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/form"
+import "transpiler/tree/classDeclaration"
+import "transpiler/tree/method"
+import "transpiler/tree/methods"
+import "transpiler/tree/named"
+import "transpiler/tree/names"
+import "transpiler/tree/program"
+import "transpiler/writing/body"
+import "transpiler/writing/output"
+import "transpiler/writing/selectors"
+
+class ClassWriter {
+    private one: ClassDeclaration;
+    private program: Program;
+    private selectors: Selectors;
+    private output: Output;
+
+    factory of(one: ClassDeclaration, program: Program, selectors: Selectors, output: Output) {
+        this.one = one;
+        this.program = program;
+        this.selectors = selectors;
+        this.output = output;
+    }
+
+    // Puts a line with the class's name as $1.
+    private putNamed(form: string): void { this.output.putLine(Form.of(form).with(this.one.name()).text()); }
+
+    writeStructure(): void {
+        let base = Text.of("reex_obj hdr;");
+        if (this.one.isExtended()) { base = Form.of("reexs_$1 base;").with(this.one.parent().name()).text(); }
+        let fields = Text.create();
+        let field = this.one.fields().firstNamed();
+        let left = this.one.fields().count();
+        while (left > 0) {
+            if (fields.length() > 0) { fields.add(32); }
+            let name = Form.of("f_$1;").with(field.name()).text();
+            fields.addText(field.type().declares(name));
+            field = field.nextNamed();
+            left = left - 1;
+        }
+        this.output.putLine(Form.of("typedef struct reexs_$1 { $2 $3 } reexs_$1;").with(this.one.name()).with(base).with(fields).text());
+    }
+
+    // The first line of each function, with a semicolon.
+    writePrototypes(): void {
+        this.putNamed("static const reex_class reexc_$1;");
+        this.writeHeads(this.one.methods());
+        this.writeHeads(this.one.factories());
+    }
+    private writeHeads(methods: Methods): void {
+        let method = methods.firstMethod();
+        let left = methods.count();
+        while (left > 0) {
+            this.output.putLine(Form.of("$1;").with(method.head()).text());
+            method = method.nextMethod();
+            left = left - 1;
+        }
+    }
+
+    // The class's drop function, method table, description and what creates its objects.
+    writeDescription(): void {
+        let drop = this.writeDrop();
+        let slots = CodeList.create();
+        let selector = this.selectors.names().firstNamed();
+        let i = 0;
+        while (i < this.selectors.names().count()) {
+            if (this.one.hasMethod(selector.name())) {
+                slots.addCode(Form.of("[$1] = (reex_fn)$2").withNumber(i).with(this.one.method(selector.name()).nameInC()).text());
+            }
+            selector = selector.nextNamed();
+            i = i + 1;
+        }
+        this.output.putLine(Form.of("static const reex_fn reexv_$1[$2] = { $3 };").with(this.one.name()).withNumber(i + 1).with(slots.text()).text());
+        let parent = Text.of("NULL");
+        if (this.one.isExtended()) { parent = Form.of("&reexc_$1").with(this.one.parent().name()).text(); }
+        this.output.putLine(Form.of("static const reex_class reexc_$1 = { \"$1\", $2, sizeof(reexs_$1), $3, reexv_$1 };")
+            .with(this.one.name()).with(parent).with(drop).text());
+        this.writeMakers(true);
+        this.output.putLine(Text.create());
+    }
+
+    // The function that releases the class's own object fields; gives its name, or NULL.
+    private writeDrop(): Text {
+        let releases = Text.create();
+        let field = this.one.fields().firstNamed();
+        let left = this.one.fields().count();
+        while (left > 0) {
+            if (this.program.isObject(field.type())) {
+                releases.addText(Form.of("reex_release(((reexs_$1 *)self)->f_$2); ").with(this.one.name()).with(field.name()).text());
+            }
+            field = field.nextNamed();
+            left = left - 1;
+        }
+        if (releases.length() == 0) { return Text.of("NULL"); }
+        this.output.putLine(Form.of("static void reexd_$1(reex_obj *self) { $2}").with(this.one.name()).with(releases).text());
+        return Form.of("reexd_$1").with(this.one.name()).text();
+    }
+
+    // What creates an object of the class, with each factory of its own and of those it builds
+    // on; or only the first line of each.
+    writeMakers(whole: bool): void {
+        if (!this.one.hasFactories()) {
+            if (whole) {
+                this.putNamed("static reex_obj *reexn_$1_create(void) { return reex_new(&reexc_$1, \"$1.create\"); }");
+            } else {
+                this.putNamed("static reex_obj *reexn_$1_create(void);");
+            }
+            return;
+        }
+        let written = Names.create();
+        let above = this.one;
+        let more = true;
+        while (more) {
+            let factory_ = above.factories().firstMethod();
+            let left = above.factories().count();
+            while (left > 0) {
+                if (!written.has(factory_.name())) {
+                    written.addNamed(Named.of(factory_.place(), factory_.name()));
+                    this.writeMaker(factory_, whole);
+                }
+                factory_ = factory_.nextMethod();
+                left = left - 1;
+            }
+            more = above.isExtended();
+            above = above.parent();
+        }
+    }
+
+    private writeMaker(factory_: Method, whole: bool): void {
+        let parameters = CodeList.create();
+        factory_.parameters().addDeclarationsInC(parameters);
+        if (factory_.parameters().count() == 0) { parameters.addCode(Text.of("void")); }
+        let head = Form.of("static reex_obj *reexn_$1_$2($3)").with(this.one.name()).with(factory_.name()).with(parameters.text()).text();
+        if (!whole) {
+            this.output.putLine(Form.of("$1;").with(head).text());
+            return;
+        }
+        let names = CodeList.create();
+        names.addCode(Text.of("o"));
+        factory_.parameters().addNamesInC(names);
+        this.output.putLine(Form.of("$1 { reex_obj *o = reex_new(&reexc_$2, \"$2.$3\"); $4($5); return o; }")
+            .with(head).with(this.one.name()).with(factory_.name()).with(factory_.nameInC()).with(names.text()).text());
+    }
+
+    writeBodies(): void {
+        this.writeFunctions(this.one.methods());
+        this.writeFunctions(this.one.factories());
+    }
+    private writeFunctions(methods: Methods): void {
+        let method = methods.firstMethod();
+        let left = methods.count();
+        while (left > 0) {
+            Body.of(method, this.program, this.selectors, this.output).writeFunction();
+            method = method.nextMethod();
+            left = left - 1;
+        }
+    }
+}

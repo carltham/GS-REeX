@@ -1,0 +1,30 @@
+// A list of words with one space between them.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+
+class Words {
+    private all: Bytes;
+
+    factory of(words: string) { this.all = Bytes.of(words); }
+
+    has(word: Text): bool {
+        let same = true;
+        let at = 0;
+        let i = 0;
+        while (i < this.all.length()) {
+            let byte = this.all.get(i);
+            if (byte == 32) {
+                if (same && at == word.length()) { return true; }
+                same = true;
+                at = 0;
+            } else {
+                if (same) { same = word.at(at) == byte; }
+                at = at + 1;
+            }
+            i = i + 1;
+        }
+        return same && at == word.length();
+    }
+}

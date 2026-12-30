@@ -1,0 +1,40 @@
+// Something with a name: a field, a parameter or a variable, with its type and its code in C, or
+// only the name of a file, an interface or a class.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/type"
+
+class Named {
+    private place: Place;
+    private name: Text;
+    private type: Type;
+    private code: Text;
+    private following: Named;
+
+    factory of(place: Place, name: Text) {
+        this.place = place;
+        this.name = name;
+    }
+    factory typed(place: Place, name: Text, type: Type) {
+        this.place = place;
+        this.name = name;
+        this.type = type;
+    }
+    factory coded(place: Place, name: Text, type: Type, code: Text) {
+        this.place = place;
+        this.name = name;
+        this.type = type;
+        this.code = code;
+    }
+
+    place(): Place { return this.place; }
+    name(): Text { return this.name; }
+    type(): Type { return this.type; }
+    code(): Text { return this.code; }
+
+    nextNamed(): Named { return this.following; }
+    setNextNamed(named: Named): void { this.following = named; }
+}

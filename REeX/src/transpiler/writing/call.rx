@@ -1,0 +1,73 @@
+// A call in C: code before it, the names of what is passed to it, and code after it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/argumentList"
+import "transpiler/tree/names"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class Call {
+    private body: Body;
+    private before: Text;
+    private names: CodeList;
+    private after: Text;
+
+    factory from(body: Body) {
+        this.body = body;
+        this.before = Text.create();
+        this.names = CodeList.create();
+        this.after = Text.create();
+    }
+
+    passed(): Text { return this.names.text(); }
+    addName(code: Text): void { this.names.addCode(code); }
+
+    // Holds an object while the call runs, and gives its name; release() must follow.
+    hold(value: Value): Text {
+        let holder = this.body.temporary();
+        this.before.addText(Form.of("reex_obj *$1 = $2; ").with(holder).with(value.kept()).text());
+        return holder;
+    }
+    release(holder: Text): void { this.after.addText(Form.of("reex_release($1); ").with(holder).text()); }
+
+    // Adds the arguments; what says what is called, in a message.
+    pass(arguments: ArgumentList, parameters: Names, place: Place, what: Text): void {
+        if (arguments.count() != parameters.count()) {
+            place.stop(Form.of("$1 takes $2 arguments but got $3")
+                .with(what).withNumber(parameters.count()).withNumber(arguments.count()).text());
+        }
+        let argument = arguments.firstExpression();
+        let parameter = parameters.firstNamed();
+        let left = arguments.count();
+        while (left > 0) {
+            let value = argument.translate(this.body);
+            this.body.program().need(value.type(), parameter.type(), place, Form.of("argument of $1").with(what).text());
+            if (this.body.program().isObject(value.type())) {
+                let holder = this.hold(value);
+                this.release(holder);
+                this.addName(holder);
+            } else {
+                this.addName(Form.of("($1)").with(value.code()).text());
+            }
+            argument = argument.nextExpression();
+            parameter = parameter.nextNamed();
+            left = left - 1;
+        }
+    }
+
+    // The whole call, with the code for the call itself and the type it returns.
+    result(code: Text, type: Type): Value {
+        if (type.is("void")) {
+            return Value.of(Form.of("({ $1$2; $3})").with(this.before).with(code).with(this.after).text(), type, false);
+        }
+        let whole = Form.of("({ $1$2 $3 = $4; $5$3; })")
+            .with(this.before).with(type.inC()).with(this.body.temporary()).with(code).with(this.after).text();
+        return Value.of(whole, type, this.body.program().isObject(type));
+    }
+}

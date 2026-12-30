@@ -1,0 +1,50 @@
+// A call of a method, or in a factory of a factory, of the class that the class builds on.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/classDeclaration"
+import "transpiler/tree/expressions/argumentList"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/method"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class SuperCall extends Expression {
+    private name: Text;
+    private arguments: ArgumentList;
+
+    factory of(place: Place, name: Text, arguments: ArgumentList) {
+        super.at(place);
+        this.name = name;
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        let class_ = body.program().classNamed(body.inMethod().owner());
+        if (!class_.isExtended()) {
+            this.place().stop(Form.of("class '$1' builds on no other class").with(class_.name()).text());
+        }
+        let parent = class_.parent();
+        if (body.inMethod().isFactory()) {
+            if (!parent.hasFactory(this.name)) { this.stopWithout("factory", parent); }
+            return this.calling(parent.factoryNamed(this.name), Form.of("factory '$1.$2'").with(parent.name()).with(this.name).text(), body);
+        }
+        if (!parent.hasMethod(this.name)) { this.stopWithout("method", parent); }
+        return this.calling(parent.method(this.name), Form.of("method '$1'").with(this.name).text(), body);
+    }
+
+    private stopWithout(what: string, parent: ClassDeclaration): void {
+        this.place().stop(Form.of("class '$1' has no $2 '$3'").with(parent.name()).with(Text.of(what)).with(this.name).text());
+    }
+
+    private calling(method: Method, what: Text, body: Body): Value {
+        let call = Call.from(body);
+        call.addName(Text.of("self"));
+        call.pass(this.arguments, method.parameters(), this.place(), what);
+        return call.result(Form.of("$1($2)").with(method.nameInC()).with(call.passed()).text(), method.type());
+    }
+}

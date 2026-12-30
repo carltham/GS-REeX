@@ -10,12 +10,14 @@ class Node {
     factory create(next: Node) { this.next = next; }
 }
 
-function main(): void {
-    let head = Node.last();
-    let count = 1;
-    while (true) {
-        head = Node.create(head);
-        count = count + 1;
-        print(count);
+class Main {
+    factory create() {
+        let head = Node.last();
+        let count = 1;
+        while (true) {
+            head = Node.create(head);
+            count = count + 1;
+            print(count);
+        }
     }
 }

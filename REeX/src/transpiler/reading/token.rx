@@ -1,0 +1,32 @@
+// A word or a sign of the program. The kinds are "id", "kw", "int", "float", "str", "op" and,
+// last in a file, "eof".
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+
+class Token {
+    private kind: string;
+    private text: Text;
+    private file: Text;
+    private line: int;
+    private following: Token;
+
+    factory of(kind: string, text: Text, file: Text, line: int) {
+        this.kind = kind;
+        this.text = text;
+        this.file = file;
+        this.line = line;
+    }
+
+    is(kind: string): bool { return Text.of(this.kind).is(kind); }
+    text(): Text { return this.text; }
+    place(): Place { return Place.at(this.file, this.line); }
+
+    // Whether it is a certain sign, or word of the language.
+    isSign(text: string): bool { return this.text.is(text) && (this.is("op") || this.is("kw")); }
+
+    nextToken(): Token { return this.following; }
+    follow(token: Token): void { this.following = token; }
+}

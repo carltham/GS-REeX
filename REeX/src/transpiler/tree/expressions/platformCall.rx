@@ -1,0 +1,57 @@
+// platform("name", ...): calls a function of the platform with ints and byte buffers, and gives
+// an int.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/reading/lexer"
+import "transpiler/tree/expressions/argumentList"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class PlatformCall extends Expression {
+    private arguments: ArgumentList;
+
+    factory of(place: Place, arguments: ArgumentList) {
+        super.at(place);
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        let name = this.functionName();
+        let call = Call.from(body);
+        let argument = this.arguments.firstExpression().nextExpression();
+        let left = this.arguments.count() - 1;
+        while (left > 0) {
+            let value = argument.translate(body);
+            if (value.type().is("Bytes")) {
+                let holder = call.hold(value);
+                call.release(holder);
+                call.addName(Form.of("(void *)reex_bytes_data($1, $2)").with(holder).with(this.place().quotedInC(name)).text());
+            } else if (value.type().is("int")) {
+                call.addName(Form.of("($1)").with(value.code()).text());
+            } else {
+                this.place().stop(Form.of("platform takes only int and Bytes but got $1").with(value.type().text()).text());
+            }
+            argument = argument.nextExpression();
+            left = left - 1;
+        }
+        return call.result(Form.of("(int32_t)$1($2)").with(name).with(call.passed()).text(), Type.called("int"));
+    }
+
+    // The function's name, which is the first argument.
+    private functionName(): Text {
+        let name = Text.create();
+        if (this.arguments.count() > 0) { name = this.arguments.firstExpression().onlyString(); }
+        let word = Lexer.of(name.slice(1, name.length() - 1), this.place().file());
+        if (!word.isWord()) {
+            this.place().stop(Text.of("platform needs the function's name as its first argument, for example platform(\"close\", file)"));
+        }
+        return name.slice(1, name.length() - 1);
+    }
+}

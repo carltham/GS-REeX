@@ -1,0 +1,39 @@
+// A class or an interface. As it is, it is an interface.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/method"
+import "transpiler/tree/methods"
+
+class Declaration {
+    private place: Place;
+    private name: Text;
+    private methods: Methods;
+    private hidden: bool;
+    private following: Declaration;
+
+    factory of(place: Place, name: Text) {
+        this.place = place;
+        this.name = name;
+        this.methods = Methods.create();
+    }
+
+    place(): Place { return this.place; }
+    name(): Text { return this.name; }
+    methods(): Methods { return this.methods; }
+
+    isInterface(): bool { return true; }
+
+    // A private one is only for its own file.
+    hide(): void { this.hidden = true; }
+    isHidden(): bool { return this.hidden; }
+
+    // Whether it has a method that other classes may call, of its own or from what it builds on.
+    hasMethod(name: Text): bool { return this.methods.has(name); }
+    method(name: Text): Method { return this.methods.method(name); }
+
+    nextDeclaration(): Declaration { return this.following; }
+    setNextDeclaration(declaration: Declaration): void { this.following = declaration; }
+}

@@ -1,0 +1,74 @@
+// The names of all methods. The number of each is its place in the method tables. A name has
+// the same parameters and return type in the whole program (trial rule). A private method is not
+// among them: it is called straight away.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/tree/method"
+import "transpiler/tree/methods"
+import "transpiler/tree/named"
+import "transpiler/tree/names"
+import "transpiler/tree/program"
+
+class Selectors {
+    private found: Names;     // with the signature as code
+    private sorted: Names;
+
+    factory of(program: Program) {
+        this.found = Names.create();
+        program.checkAll(this);
+        this.sorted = this.inOrder();
+    }
+
+    names(): Names { return this.sorted; }
+    numberOf(name: Text): int { return this.sorted.indexOf(name); }
+
+    // Adds methods, which are checked too.
+    collectFrom(methods: Methods, program: Program): void {
+        let method = methods.firstMethod();
+        let left = methods.count();
+        while (left > 0) {
+            method.checkTypes(program, method.place());
+            if (!method.isHidden()) { this.collectMethod(method); }
+            method = method.nextMethod();
+            left = left - 1;
+        }
+    }
+
+    private collectMethod(method: Method): void {
+        if (!this.found.has(method.name())) {
+            this.found.addNamed(Named.coded(method.place(), method.name(), method.type(), method.signature()));
+        } else if (!this.found.named(method.name()).code().equals(method.signature())) {
+            method.place().stop(Form.of("method '$1' must have the same parameters and return type everywhere in the program (trial rule)")
+                .with(method.name()).text());
+        }
+    }
+
+    // The names in alphabetical order.
+    private inOrder(): Names {
+        let ordered = Names.create();
+        let last = Text.create();
+        while (ordered.count() < this.found.count()) {
+            let least = last;
+            let named = this.found.firstNamed();
+            let left = this.found.count();
+            while (left > 0) {
+                let name = named.name();
+                if (this.isBefore(last, name) && (least.equals(last) || this.isBefore(name, least))) { least = name; }
+                named = named.nextNamed();
+                left = left - 1;
+            }
+            ordered.addNamed(Named.of(this.found.firstNamed().place(), least));
+            last = least;
+        }
+        return ordered;
+    }
+
+    private isBefore(a: Text, b: Text): bool {
+        let i = 0;
+        while (i < a.length() && a.at(i) == b.at(i)) { i = i + 1; }
+        return a.at(i) < b.at(i);
+    }
+}

@@ -1,0 +1,31 @@
+// while (condition) { }
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/statements/statement"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+
+class While extends Statement {
+    private condition: Expression;
+    private block: Block;
+
+    factory of(place: Place, condition: Expression, block: Block) {
+        super.at(place);
+        this.condition = condition;
+        this.block = block;
+    }
+
+    writeTo(body: Body): void {
+        let value = this.condition.translate(body);
+        body.program().need(value.type(), Type.called("bool"), this.place(), Text.of("while condition"));
+        body.emit(Form.of("while ($1) {").with(value.code()).text());
+        body.writeInner(this.block);
+        body.emit(Text.of("}"));
+    }
+}

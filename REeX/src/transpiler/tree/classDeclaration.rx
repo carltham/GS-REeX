@@ -1,0 +1,171 @@
+// A class: what it builds on, its interfaces, its fields and its factories.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/declaration"
+import "transpiler/tree/method"
+import "transpiler/tree/methods"
+import "transpiler/tree/names"
+import "transpiler/tree/program"
+
+class ClassDeclaration extends Declaration {
+    private parentName: Text;
+    private hasParent: bool;
+    private parent: ClassDeclaration;
+    private isLinked: bool;
+    private interfaces: Names;
+    private fields: Names;
+    private factories: Methods;
+    private followingClass: ClassDeclaration;
+
+    factory of(place: Place, name: Text) {
+        super.of(place, name);
+        this.interfaces = Names.create();
+        this.fields = Names.create();
+        this.factories = Methods.create();
+    }
+
+    isInterface(): bool { return false; }
+
+    interfaces(): Names { return this.interfaces; }
+    fields(): Names { return this.fields; }
+    factories(): Methods { return this.factories; }
+
+    extend(parent: Text): void {
+        this.parentName = parent;
+        this.hasParent = true;
+    }
+
+    // Whether it builds on another class; that class is then in parent().
+    isExtended(): bool { return this.isLinked; }
+    parent(): ClassDeclaration { return this.parent; }
+
+    // Finds the class that it builds on.
+    link(program: Program): void {
+        if (this.hasParent && program.isClass(this.parentName)) {
+            this.parent = program.classNamed(this.parentName);
+            this.isLinked = true;
+        }
+    }
+
+    nextClass(): ClassDeclaration { return this.followingClass; }
+    setNextClass(one: ClassDeclaration): void { this.followingClass = one; }
+
+    // Whether an object of the class is also of a type: a class that it builds on, or an
+    // interface that one of them implements.
+    isA(type: Text): bool {
+        if (this.name().equals(type) || this.interfaces.has(type)) { return true; }
+        return this.isLinked && this.parent.isA(type);
+    }
+
+    // Methods and factories, its own or of those it builds on.
+    hasMethod(name: Text): bool {
+        return this.methods().hasPublic(name) || this.isLinked && this.parent.hasMethod(name);
+    }
+    method(name: Text): Method {
+        if (this.methods().has(name) || !this.isLinked) { return this.methods().method(name); }
+        return this.parent.method(name);
+    }
+    hasFactory(name: Text): bool {
+        return this.factories.has(name) || this.isLinked && this.parent.hasFactory(name);
+    }
+    factoryNamed(name: Text): Method {
+        if (this.factories.has(name) || !this.isLinked) { return this.factories.method(name); }
+        return this.parent.factoryNamed(name);
+    }
+    hasFactories(): bool {
+        return this.factories.count() > 0 || this.isLinked && this.parent.hasFactories();
+    }
+
+    // Stops if something that the class builds on, or a type in it, is not right.
+    check(program: Program): void {
+        if (this.hasParent && !this.isLinked) { this.stopWith("unknown class '$1'", this.parentName); }
+        this.checkParents(program.count());
+        let wanted = this.interfaces.firstNamed();
+        let left = this.interfaces.count();
+        while (left > 0) {
+            if (!program.hasInterface(wanted.name())) { this.stopWith("unknown interface '$1'", wanted.name()); }
+            wanted = wanted.nextNamed();
+            left = left - 1;
+        }
+        this.checkFields(program);
+        this.checkHidden();
+        this.checkParameters(this.methods(), program);
+        this.checkParameters(this.factories, program);
+    }
+
+    private stopWith(form: string, name: Text): void { this.place().stop(Form.of(form).with(name).text()); }
+
+    // Stops if the classes it builds on go in a circle: then there are more steps than classes.
+    private checkParents(most: int): void {
+        let steps = 0;
+        let above = this.parent;
+        let more = this.isLinked;
+        while (more) {
+            more = above.isExtended();
+            above = above.parent();
+            steps = steps + 1;
+            if (steps > most) { this.stopWith("class '$1' builds on itself", this.name()); }
+        }
+    }
+
+    private checkFields(program: Program): void {
+        let field = this.fields.firstNamed();
+        let i = 0;
+        while (i < this.fields.count()) {
+            program.checkType(field.type(), field.place());
+            if (this.fields.indexOf(field.name()) < i) {
+                field.place().stop(Form.of("field '$1' is declared twice").with(field.name()).text());
+            }
+            field = field.nextNamed();
+            i = i + 1;
+        }
+    }
+
+    // Stops if a private method has the name of one that others may call on what the class builds on.
+    private checkHidden(): void {
+        let method = this.methods().firstMethod();
+        let left = this.methods().count();
+        while (left > 0) {
+            if (method.isHidden() && this.isLinked && this.parent.hasMethod(method.name())) {
+                method.place().stop(Form.of("method '$1' cannot be private: '$2' has it for others").with(method.name()).with(this.parent.name()).text());
+            }
+            method = method.nextMethod();
+            left = left - 1;
+        }
+    }
+
+    private checkParameters(methods: Methods, program: Program): void {
+        let method = methods.firstMethod();
+        let left = methods.count();
+        while (left > 0) {
+            method.parameters().checkTypes(program, method.place());
+            method = method.nextMethod();
+            left = left - 1;
+        }
+    }
+
+    // Stops if the class lacks a method of an interface that it implements.
+    checkInterfaces(program: Program): void {
+        let wanted = this.interfaces.firstNamed();
+        let left = this.interfaces.count();
+        while (left > 0) {
+            let methods = program.declared(wanted.name()).methods();
+            let method = methods.firstMethod();
+            let more = methods.count();
+            while (more > 0) {
+                if (!this.hasMethod(method.name())) {
+                    this.place().stop(Form.of("class '$1' implements '$2' but has no method '$3'")
+                        .with(this.name()).with(wanted.name()).with(method.name()).text());
+                }
+                method = method.nextMethod();
+                more = more - 1;
+            }
+            wanted = wanted.nextNamed();
+            left = left - 1;
+        }
+    }
+}

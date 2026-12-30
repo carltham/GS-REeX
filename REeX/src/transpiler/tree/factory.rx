@@ -1,0 +1,20 @@
+// A factory: a method that fills in a new object.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/method"
+import "transpiler/tree/names"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/type"
+
+class Factory extends Method {
+    factory of(place: Place, owner: Text, name: Text, parameters: Names, block: Block) {
+        super.of(place, owner, name, parameters, Type.called("void"), block);
+    }
+
+    isFactory(): bool { return true; }
+    nameInC(): Text { return Form.of("reexi_$1_$2").with(this.owner()).with(this.name()).text(); }
+}

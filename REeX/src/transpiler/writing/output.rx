@@ -1,0 +1,29 @@
+// The lines of a C file. One that is made for reading also has the program's own lines.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/reading/sourceFile"
+
+class Output {
+    private lines: Text;
+    private source: SourceFile;
+    private commented: bool;
+
+    factory create() { this.lines = Text.create(); }
+    factory reading(source: SourceFile) {
+        this.lines = Text.create();
+        this.source = source;
+        this.commented = true;
+    }
+
+    text(): Text { return this.lines; }
+
+    putLine(line: Text): void {
+        this.lines.addText(line);
+        this.lines.add(10);
+    }
+
+    isCommented(): bool { return this.commented; }
+    sourceLine(number: int): Text { return this.source.lineAt(number); }
+}

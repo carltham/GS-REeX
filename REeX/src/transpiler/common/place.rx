@@ -1,0 +1,33 @@
+// A place in the program: a file and a line.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/failure"
+import "transpiler/common/form"
+import "transpiler/common/path"
+
+class Place {
+    private file: Text;
+    private line: int;
+
+    factory at(file: Text, line: int) {
+        this.file = file;
+        this.line = line;
+    }
+
+    file(): Text { return this.file; }
+    line(): int { return this.line; }
+
+    // Stops because of what is at the place.
+    stop(message: Text): void {
+        Failure.because(Form.of("$1:$2: $3").with(this.file).withNumber(this.line).with(message).text()).report();
+    }
+
+    // The place as a text in C, for the messages of the runtime; what is what is done there.
+    quotedInC(what: Text): Text {
+        let form = "\"$1:$2 $3\"";
+        if (what.length() == 0) { form = "\"$1:$2\""; }
+        return Form.of(form).with(Path.of(this.file).name()).withNumber(this.line).with(what).text();
+    }
+}

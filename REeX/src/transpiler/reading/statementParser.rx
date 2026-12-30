@@ -1,0 +1,88 @@
+// Reads statements, and blocks of them.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/reading/expressionParser"
+import "transpiler/reading/reader"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/assignment"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/statements/expressionStatement"
+import "transpiler/tree/statements/if"
+import "transpiler/tree/statements/let"
+import "transpiler/tree/statements/return"
+import "transpiler/tree/statements/statement"
+import "transpiler/tree/statements/while"
+import "transpiler/tree/type"
+
+class StatementParser {
+    private reader: Reader;
+    private expressions: ExpressionParser;
+
+    factory of(reader: Reader) {
+        this.reader = reader;
+        this.expressions = ExpressionParser.of(reader);
+    }
+
+    block(): Block {
+        let found = Block.create();
+        this.reader.expect("{");
+        while (!this.reader.accept("}")) { found.addStatement(this.statement()); }
+        return found;
+    }
+
+    private statement(): Statement {
+        let place = this.reader.place();
+        if (this.reader.accept("let")) { return this.letStatement(place); }
+        if (this.reader.accept("if")) { return this.ifStatement(place); }
+        if (this.reader.accept("while")) {
+            let condition = this.condition();
+            return While.of(place, condition, this.block());
+        }
+        if (this.reader.accept("return")) {
+            if (this.reader.accept(";")) { return Return.nothing(place); }
+            let value = this.expressions.expression();
+            this.reader.expect(";");
+            return Return.of(place, value);
+        }
+        let first = this.expressions.expression();
+        if (this.reader.accept("=")) {
+            let value = this.expressions.expression();
+            this.reader.expect(";");
+            return Assignment.of(place, first, value);
+        }
+        this.reader.expect(";");
+        return ExpressionStatement.of(place, first);
+    }
+
+    private condition(): Expression {
+        this.reader.expect("(");
+        let found = this.expressions.expression();
+        this.reader.expect(")");
+        return found;
+    }
+
+    private letStatement(place: Place): Statement {
+        let name = this.reader.takeName("name");
+        let typed = this.reader.accept(":");
+        let type = Text.create();
+        if (typed) { type = this.reader.takeName("type"); }
+        this.reader.expect("=");
+        let value = this.expressions.expression();
+        this.reader.expect(";");
+        if (typed) { return Let.typed(place, name, Type.of(type), value); }
+        return Let.of(place, name, value);
+    }
+
+    private ifStatement(place: Place): Statement {
+        let condition = this.condition();
+        let then = this.block();
+        if (!this.reader.accept("else")) { return If.of(place, condition, then); }
+        if (!this.reader.sees("if")) { return If.otherwise(place, condition, then, this.block()); }
+        let other = Block.create();
+        other.addStatement(this.statement());
+        return If.otherwise(place, condition, then, other);
+    }
+}

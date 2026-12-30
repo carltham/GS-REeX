@@ -1,0 +1,173 @@
+// The lexer: divides a file's text into words and signs.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/common/words"
+import "transpiler/reading/token"
+
+class Lexer {
+    private source: Text;
+    private file: Text;
+    private line: int;
+    private at: int;
+    private first: Token;
+    private last: Token;
+    private any: bool;
+
+    factory of(source: Text, file: Text) {
+        this.source = source;
+        this.file = file;
+        this.line = 1;
+        this.at = 0;
+    }
+
+    // The first word or sign; the others follow it.
+    tokens(): Token {
+        while (this.at < this.source.length()) {
+            let byte = this.source.at(this.at);
+            let after = this.source.at(this.at + 1);
+            let comment = 0 - 1;
+            if (byte == 47 && after == 42) { comment = this.endOfComment(); }
+            if (byte == 32 || byte == 9 || byte == 13 || byte == 10) {
+                this.skip(this.at + 1);
+            } else if (byte == 47 && after == 47) {
+                this.skip(this.endOfLine());
+            } else if (comment > 0) {
+                this.skip(comment);
+            } else if (this.isDigit(byte)) {
+                this.takeNumber();
+            } else if (byte == 34) {
+                this.make("str", this.endOfString());
+            } else if (this.isLetter(byte)) {
+                this.takeWord();
+            } else {
+                this.takeSign();
+            }
+        }
+        this.append(Token.of("eof", Text.of("end of file"), this.file, this.line));
+        return this.first;
+    }
+
+    // Whether the whole text is one word, such as a name.
+    isWord(): bool { return this.isLetter(this.source.at(0)) && this.endOfWord(0) == this.source.length(); }
+
+    private append(token: Token): void {
+        if (this.any) { this.last.follow(token); } else { this.first = token; }
+        this.last = token;
+        this.any = true;
+    }
+
+    // Goes on to another place in the text.
+    private skip(end: int): void {
+        while (this.at < end) {
+            if (this.source.at(this.at) == 10) { this.line = this.line + 1; }
+            this.at = this.at + 1;
+        }
+    }
+
+    // Makes a word or sign of the text up to a place; there is none if that is -1.
+    private make(kind: string, end: int): void {
+        if (end < 0) {
+            Place.at(this.file, this.line).stop(Form.of("unexpected character $1").with(this.shown()).text());
+        }
+        this.append(Token.of(kind, this.source.slice(this.at, end), this.file, this.line));
+        this.skip(end);
+    }
+
+    private part(size: int): Text { return this.source.slice(this.at, this.at + size); }
+
+    private takeNumber(): void {
+        let end = this.endOfDigits(this.at);
+        if (this.source.at(end) == 46 && this.isDigit(this.source.at(end + 1))) {
+            this.make("float", this.endOfDigits(end + 1));
+        } else {
+            this.make("int", end);
+        }
+    }
+
+    private takeWord(): void {
+        let end = this.endOfWord(this.at);
+        let kind = "id";
+        let language = Words.of("class interface extends implements factory function let if else while return this super true false private import");
+        if (language.has(this.source.slice(this.at, end))) { kind = "kw"; }
+        this.make(kind, end);
+    }
+
+    private takeSign(): void {
+        let end = 0 - 1;
+        if (Words.of("- + * / % < > = ! ( ) { } . , ; :").has(this.part(1))) { end = this.at + 1; }
+        if (Words.of("== != <= >= && ||").has(this.part(2))) { end = this.at + 2; }
+        this.make("op", end);
+    }
+
+    private isDigit(byte: int): bool { return byte >= 48 && byte <= 57; }
+
+    private isLetter(byte: int): bool {
+        return byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122 || byte == 95;
+    }
+
+    private endOfWord(start: int): int {
+        let end = start;
+        while (this.isLetter(this.source.at(end)) || this.isDigit(this.source.at(end)) || this.source.at(end) > 127) { end = end + 1; }
+        return end;
+    }
+
+    private endOfDigits(start: int): int {
+        let end = start;
+        while (this.isDigit(this.source.at(end))) { end = end + 1; }
+        return end;
+    }
+
+    private endOfLine(): int {
+        let end = this.at;
+        while (end < this.source.length() && this.source.at(end) != 10) { end = end + 1; }
+        return end;
+    }
+
+    // Where a comment that starts with /* ends, or -1 if it does not.
+    private endOfComment(): int {
+        let end = this.at + 2;
+        while (end < this.source.length()) {
+            if (this.source.at(end) == 42 && this.source.at(end + 1) == 47) { return end + 2; }
+            end = end + 1;
+        }
+        return 0 - 1;
+    }
+
+    // Where a text in quotes ends, or -1 if it does not.
+    private endOfString(): int {
+        let end = this.at + 1;
+        while (end < this.source.length()) {
+            let byte = this.source.at(end);
+            if (byte == 34) { return end + 1; }
+            if (byte == 10) { return 0 - 1; }
+            if (byte == 92) { end = end + 1; }
+            end = end + 1;
+        }
+        return 0 - 1;
+    }
+
+    // The character that is next, in quotes, for a message.
+    private shown(): Text {
+        let byte = this.source.at(this.at);
+        if (byte == 39) { return Text.of("\"'\""); }
+        if (byte == 92) { return Text.of("'\\\\'"); }
+        let text = Text.of("'");
+        if (byte < 32 || byte == 127) {
+            text.addLiteral("\\x");
+            text.addHex(byte);
+        } else {
+            text.add(byte);
+            let i = this.at + 1;
+            while (byte > 127 && this.source.at(i) >= 128 && this.source.at(i) < 192) {
+                text.add(this.source.at(i));
+                i = i + 1;
+            }
+        }
+        text.add(39);
+        return text;
+    }
+}

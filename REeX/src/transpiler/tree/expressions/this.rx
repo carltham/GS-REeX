@@ -1,0 +1,16 @@
+// this: the object itself.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class This extends Expression {
+    translate(body: Body): Value {
+        return Value.of(Text.of("self"), Type.of(body.inMethod().owner()), false);
+    }
+    isThis(): bool { return true; }
+}
