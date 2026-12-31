@@ -14,10 +14,10 @@ import "transpiler/tree/names"
 class SourceFile {
     private name: Text;
     private real: Text;     // the path without links
+    private inC: Text;      // the name of its C file
     private source: Text;
-    private tokens: Token;
+    private tokens: List<Token>;
     private imported: Names;
-    private following: SourceFile;
     private lineNumber: int;    // the line asked for last, and where it starts
     private lineStart: int;
 
@@ -39,11 +39,12 @@ class SourceFile {
 
     name(): Text { return this.name; }
     realPath(): Text { return this.real; }
-    firstToken(): Token { return this.tokens; }
+    tokens(): List<Token> { return this.tokens; }
     imported(): Names { return this.imported; }
 
-    // The name of the C file made from it.
-    nameInC(): Text { return Form.of("$1.c").with(Path.of(Path.of(this.name).name()).withoutEnding().text()).text(); }
+    // The C file made from it, with the folders that it is in.
+    nameInC(): Text { return this.inC; }
+    setPlace(place: Text): void { this.inC = Form.of("$1.c").with(Path.of(place).withoutEnding().text()).text(); }
 
     // A line of the file, without the space before it.
     lineAt(number: int): Text {
@@ -65,7 +66,4 @@ class SourceFile {
         while (end < this.source.length() && this.source.at(end) != 10) { end = end + 1; }
         return end;
     }
-
-    nextFile(): SourceFile { return this.following; }
-    setNextFile(file: SourceFile): void { this.following = file; }
 }

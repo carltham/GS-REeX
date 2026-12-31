@@ -22,8 +22,8 @@ class Assignment extends Statement {
     writeTo(body: Body): void {
         let target = this.target.target(body, this.place());
         let value = this.value.translate(body);
-        body.program().need(value.type(), target.type(), this.place(), Text.of("assignment"));
-        if (body.program().isObject(target.type())) {
+        body.program().typeRules().need(value.type(), target.type(), this.place(), Text.of("assignment"));
+        if (body.program().typeRules().isObject(target.type())) {
             body.emit(Form.of("{ reex_obj *$1 = $2; reex_release($3); $3 = $1; }")
                 .with(body.temporary()).with(value.kept()).with(target.code()).text());
         } else {

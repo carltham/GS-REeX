@@ -26,7 +26,7 @@ class Return extends Statement {
         if (this.hasValue) {
             if (type.is("void")) { this.place().stop(Text.of("this returns nothing")); }
             let value = this.value.translate(body);
-            body.program().need(value.type(), type, this.place(), Text.of("return"));
+            body.program().typeRules().need(value.type(), type, this.place(), Text.of("return"));
             let result = body.temporary();
             body.define(result, value, type);
             body.releaseAll();

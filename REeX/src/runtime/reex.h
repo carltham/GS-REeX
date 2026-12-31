@@ -47,7 +47,7 @@ static void reex_log(const char *msg, const char *where)
 }
 
 /* Release all memory at once and stop. */
-static void reex_stop(int code)
+static _Noreturn void reex_stop(int code)
 {
     reex_obj *o = reex_live;
     while (o) {
@@ -60,7 +60,7 @@ static void reex_stop(int code)
     exit(code);
 }
 
-static void reex_fatal(const char *msg, const char *where)
+static _Noreturn void reex_fatal(const char *msg, const char *where)
 {
     reex_log(msg, where);
     reex_stop(1);
@@ -186,6 +186,64 @@ static inline int32_t reex_bytes_get(reex_obj *o, int32_t at, const char *where)
 static inline void reex_bytes_set(reex_obj *o, int32_t at, int32_t value, const char *where)
 {
     *reex_bytes_at(o, at, where) = (uint8_t)value;
+}
+
+/* A list of objects. Their places are in a byte buffer, which is changed for a
+ * larger one when it is full, so that all memory goes through reex_new_sized. */
+typedef struct reex_list {
+    reex_obj hdr;
+    int32_t count;
+    reex_obj *places; /* a reex_bytes; NULL until something is added */
+} reex_list;
+
+static inline reex_obj **reex_list_places(reex_obj *o)
+{
+    return (reex_obj **)(void *)((reex_bytes *)((reex_list *)o)->places)->data;
+}
+
+static void reex_list_drop(reex_obj *o)
+{
+    for (int32_t i = 0; i < ((reex_list *)o)->count; i++)
+        reex_release(reex_list_places(o)[i]);
+    reex_release(((reex_list *)o)->places);
+}
+
+static const reex_class reexc_List = { "List", NULL, sizeof(reex_list), reex_list_drop, NULL };
+
+static reex_obj *reex_list_create(const char *where)
+{
+    return reex_new(&reexc_List, where);
+}
+
+static inline int32_t reex_list_count(reex_obj *o, const char *where)
+{
+    return ((reex_list *)reex_check(o, where))->count;
+}
+
+static void reex_list_add(reex_obj *o, reex_obj *item, const char *where)
+{
+    int32_t count = reex_list_count(o, where);
+    reex_list *list = (reex_list *)o;
+    int32_t room = list->places ? reex_bytes_length(list->places, where) / (int32_t)sizeof(reex_obj *) : 0;
+    if (count == room) {
+        if (room > INT32_MAX / 2 / (int32_t)sizeof(reex_obj *))
+            reex_fatal("list too long", where);
+        reex_obj *larger = reex_bytes_create((room ? room * 2 : 4) * (int32_t)sizeof(reex_obj *), where);
+        if (count)
+            memcpy(((reex_bytes *)larger)->data, reex_list_places(o), (size_t)count * sizeof(reex_obj *));
+        reex_release(list->places);
+        list->places = larger;
+    }
+    reex_list_places(o)[count] = reex_retain(item);
+    list->count = count + 1;
+}
+
+/* What is at a place, with a reference of its own. */
+static inline reex_obj *reex_list_at(reex_obj *o, int32_t at, const char *where)
+{
+    if (at < 0 || at >= reex_list_count(o, where))
+        reex_fatal("position outside the list", where);
+    return reex_retain(reex_list_places(o)[at]);
 }
 
 static inline int32_t reex_div(int32_t a, int32_t b, const char *where)

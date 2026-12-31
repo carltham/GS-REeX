@@ -1,0 +1,9 @@
+// What gives power, as others see it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+interface PowerSource {
+    name(): string;
+    charge(): int;
+    onBattery(): bool;
+}

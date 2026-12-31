@@ -1,0 +1,12 @@
+// A UPS from CyberPower.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "ups"
+
+class CyberPower extends Ups {
+    name(): string { return "CyberPower"; }
+
+    // CyberPower reports one percent too high
+    charge(): int { return super.charge() - 1; }
+}

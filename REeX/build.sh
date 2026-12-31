@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 kept=lib/transpiler
 
 compile() {    # folder with C code, program
-    gcc -std=gnu11 -O2 -Wall -Wno-unused-function -Wno-pointer-to-int-cast -I src/runtime "$1/main.c" -o "$2"
+    gcc -std=gnu11 -O2 -Wall -Wno-unused-function -Wno-pointer-to-int-cast -I src/runtime -include sys/stat.h "$1/main.c" -o "$2"
 }
 transpile() {  # transpiler, folder for the C code
     mkdir "$2"
@@ -26,8 +26,8 @@ if [ "$1" = new ]; then
     compile "$work/second" "$work/newer"
     transpile "$work/newer" "$work/third"
     diff -rq "$work/second" "$work/third" || { echo "The new transpiler does not make itself again; $kept is unchanged." >&2; exit 1; }
-    rm $kept/*.c $kept/*.h
-    cp "$work/second/"* $kept
+    rm -r lib/transpiler
+    cp -r "$work/second" $kept
 elif [ $# -gt 0 ]; then
     sed -n '2,3s/^# *//p' "$0" >&2; exit 2
 fi

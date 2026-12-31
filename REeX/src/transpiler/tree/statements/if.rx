@@ -32,7 +32,7 @@ class If extends Statement {
 
     writeTo(body: Body): void {
         let value = this.condition.translate(body);
-        body.program().need(value.type(), Type.called("bool"), this.place(), Text.of("if condition"));
+        body.program().typeRules().need(value.type(), Type.called("bool"), this.place(), Text.of("if condition"));
         body.emit(Form.of("if ($1) {").with(value.code()).text());
         body.writeInner(this.then);
         if (this.hasOther) {

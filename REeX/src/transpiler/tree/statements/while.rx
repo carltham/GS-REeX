@@ -23,7 +23,7 @@ class While extends Statement {
 
     writeTo(body: Body): void {
         let value = this.condition.translate(body);
-        body.program().need(value.type(), Type.called("bool"), this.place(), Text.of("while condition"));
+        body.program().typeRules().need(value.type(), Type.called("bool"), this.place(), Text.of("while condition"));
         body.emit(Form.of("while ($1) {").with(value.code()).text());
         body.writeInner(this.block);
         body.emit(Text.of("}"));

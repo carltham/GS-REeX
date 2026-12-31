@@ -13,19 +13,18 @@ class Lexer {
     private file: Text;
     private line: int;
     private at: int;
-    private first: Token;
-    private last: Token;
-    private any: bool;
+    private tokens: List<Token>;
 
     factory of(source: Text, file: Text) {
         this.source = source;
         this.file = file;
         this.line = 1;
         this.at = 0;
+        this.tokens = List<Token>.create();
     }
 
-    // The first word or sign; the others follow it.
-    tokens(): Token {
+    // All of them.
+    tokens(): List<Token> {
         while (this.at < this.source.length()) {
             let byte = this.source.at(this.at);
             let after = this.source.at(this.at + 1);
@@ -47,18 +46,12 @@ class Lexer {
                 this.takeSign();
             }
         }
-        this.append(Token.of("eof", Text.of("end of file"), this.file, this.line));
-        return this.first;
+        this.tokens.add(Token.of("eof", Text.of("end of file"), this.file, this.line));
+        return this.tokens;
     }
 
     // Whether the whole text is one word, such as a name.
     isWord(): bool { return this.isLetter(this.source.at(0)) && this.endOfWord(0) == this.source.length(); }
-
-    private append(token: Token): void {
-        if (this.any) { this.last.follow(token); } else { this.first = token; }
-        this.last = token;
-        this.any = true;
-    }
 
     // Goes on to another place in the text.
     private skip(end: int): void {
@@ -73,7 +66,7 @@ class Lexer {
         if (end < 0) {
             Place.at(this.file, this.line).stop(Form.of("unexpected character $1").with(this.shown()).text());
         }
-        this.append(Token.of(kind, this.source.slice(this.at, end), this.file, this.line));
+        this.tokens.add(Token.of(kind, this.source.slice(this.at, end), this.file, this.line));
         this.skip(end);
     }
 
@@ -91,7 +84,7 @@ class Lexer {
     private takeWord(): void {
         let end = this.endOfWord(this.at);
         let kind = "id";
-        let language = Words.of("class interface extends implements factory function let if else while return this super true false private import");
+        let language = Words.of("class interface extends implements factory function let if else while for return this super true false private import");
         if (language.has(this.source.slice(this.at, end))) { kind = "kw"; }
         this.make(kind, end);
     }

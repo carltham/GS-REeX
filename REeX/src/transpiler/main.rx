@@ -3,7 +3,8 @@
 //   reexc program.rx [-I name=folder]... [-o program] [-c] [-s folder]
 //
 // -c writes the C file only. -s writes C for reading, and nothing else: in a folder that is there,
-// a C file for each .rx file, with the lines of the .rx file in it. gcc is given the program's own.
+// a C file for each .rx file, in the same folders and with the lines of the .rx file in it. gcc is
+// given the program's own.
 //
 // import "more" is the file more.rx in the same folder. After -I lib=folder, import "lib/more"
 // is more.rx in that folder. A file uses only what it declares or imports itself.
@@ -13,7 +14,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import "REeXPlus/file"
+import "REeXPlus/arguments"
 import "transpiler/common/form"
 import "transpiler/common/path"
 import "transpiler/gcc"

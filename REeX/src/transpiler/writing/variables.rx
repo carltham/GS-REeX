@@ -1,0 +1,46 @@
+// The variables that a method has at a place in it: their names in C and their types.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/named"
+import "transpiler/tree/type"
+import "transpiler/writing/scope"
+
+class Variables {
+    private scope: Scope;
+    private declared: int;
+
+    factory create() { this.scope = Scope.outermost(); }
+
+    innermost(): Scope { return this.scope; }
+    enterBlock(): void { this.scope = Scope.within(this.scope); }
+    leaveBlock(): void { this.scope = this.scope.outer(); }
+
+    // Stops if there is none with the name.
+    find(name: Text, place: Place): Named {
+        let variables = this.scope.scopeOf(name).variables();
+        if (!variables.has(name)) { place.stop(Form.of("unknown name '$1'").with(name).text()); }
+        return variables.named(name);
+    }
+
+    addParameter(parameter: Named, code: Text, place: Place): void {
+        if (this.scope.variables().has(parameter.name())) {
+            place.stop(Form.of("parameter '$1' is declared twice").with(parameter.name()).text());
+        }
+        this.scope.variables().addNamed(Named.coded(parameter.place(), parameter.name(), parameter.type(), code));
+    }
+
+    // Adds a variable, and gives its name in C.
+    declareNamed(place: Place, name: Text, type: Type): Text {
+        if (this.scope.scopeOf(name).variables().has(name)) {
+            place.stop(Form.of("'$1' is already declared").with(name).text());
+        }
+        this.declared = this.declared + 1;
+        let code = Form.of("v$1_$2").withNumber(this.declared).with(name).text();
+        this.scope.variables().addNamed(Named.coded(place, name, type, code));
+        return code;
+    }
+}

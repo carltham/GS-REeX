@@ -1,0 +1,10 @@
+// An object that holds the one before it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+class Node {
+    private next: Node;
+
+    factory last() { }
+    factory create(next: Node) { this.next = next; }
+}

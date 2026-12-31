@@ -1,5 +1,4 @@
-// The C function of a method or a factory, while its block is translated: its
-// variables, its temporaries and its lines. The temporaries are numbered anew in each, so that a
+// The C function of a method or a factory, while its block is translated. The temporaries are numbered anew in each, so that a
 // change in one leaves the C code of the others as it was.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -16,15 +15,15 @@ import "transpiler/writing/output"
 import "transpiler/writing/scope"
 import "transpiler/writing/selectors"
 import "transpiler/writing/value"
+import "transpiler/writing/variables"
 
 class Body {
     private method: Method;
     private program: Program;
     private selectors: Selectors;
     private output: Output;
-    private scope: Scope;
+    private variables: Variables;
     private temporaries: int;
-    private declared: int;
     private depth: int;
     private commentedLine: int;
 
@@ -33,7 +32,7 @@ class Body {
         this.program = program;
         this.selectors = selectors;
         this.output = output;
-        this.scope = Scope.outermost();
+        this.variables = Variables.create();
         this.depth = 1;
     }
 
@@ -44,20 +43,13 @@ class Body {
     // Writes the whole function. A parameter holds a reference of its own while the call runs.
     writeFunction(): void {
         this.output.putLine(Form.of("$1 {").with(this.method.head()).text());
-        let parameter = this.method.parameters().firstNamed();
-        let left = this.method.parameters().count();
-        while (left > 0) {
+        for (parameter of this.method.parameters().all()) {
             let code = Form.of("p_$1").with(parameter.name()).text();
-            if (this.scope.variables().has(parameter.name())) {
-                this.method.place().stop(Form.of("parameter '$1' is declared twice").with(parameter.name()).text());
-            }
-            this.scope.variables().addNamed(Named.coded(parameter.place(), parameter.name(), parameter.type(), code));
-            if (this.program.isObject(parameter.type())) { this.emit(Form.of("reex_retain($1);").with(code).text()); }
-            parameter = parameter.nextNamed();
-            left = left - 1;
+            this.variables.addParameter(parameter, code, this.method.place());
+            if (this.program.typeRules().isObject(parameter.type())) { this.emit(Form.of("reex_retain($1);").with(code).text()); }
         }
         this.method.block().writeTo(this);
-        this.releaseScope(this.scope);
+        this.releaseScope(this.variables.innermost());
         if (!this.method.type().is("void")) {
             this.emit(Form.of("reex_fatal(\"missing return\", \"$1\");").with(this.method.title()).text());
         }
@@ -85,11 +77,19 @@ class Body {
 
     // A block inside another, with variables of its own.
     writeInner(block: Block): void {
-        this.depth = this.depth + 1;
-        this.scope = Scope.within(this.scope);
+        this.enter();
         block.writeTo(this);
-        this.releaseScope(this.scope);
-        this.scope = this.scope.outer();
+        this.leave();
+    }
+
+    // What is declared after enter() is released by leave().
+    enter(): void {
+        this.depth = this.depth + 1;
+        this.variables.enterBlock();
+    }
+    leave(): void {
+        this.releaseScope(this.variables.innermost());
+        this.variables.leaveBlock();
         this.depth = this.depth - 1;
     }
 
@@ -103,24 +103,38 @@ class Body {
 
     // The variable with a name, as a value.
     variable(name: Text, place: Place): Value {
-        let variables = this.scope.scopeOf(name).variables();
-        if (!variables.has(name)) { place.stop(Form.of("unknown name '$1'").with(name).text()); }
-        return Value.of(variables.named(name).code(), variables.named(name).type(), false);
+        let found = this.variables.find(name, place);
+        return Value.of(found.code(), found.type(), false);
+    }
+
+    // The same, to give it another value.
+    changeable(name: Text, place: Place): Value {
+        if (this.variables.find(name, place).isFixed()) {
+            place.stop(Form.of("'$1' is given by the for, and cannot be changed").with(name).text());
+        }
+        return this.variable(name, place);
     }
 
     declare(place: Place, name: Text, value: Value, type: Type): void {
-        if (this.scope.scopeOf(name).variables().has(name)) {
-            place.stop(Form.of("'$1' is already declared").with(name).text());
-        }
-        this.declared = this.declared + 1;
-        let code = Form.of("v$1_$2").withNumber(this.declared).with(name).text();
-        this.define(code, value, type);
-        this.scope.variables().addNamed(Named.coded(place, name, type, code));
+        this.define(this.variables.declareNamed(place, name, type), value, type);
+    }
+
+    declareFixed(place: Place, name: Text, value: Value): void {
+        this.declare(place, name, value, value.type());
+        this.variables.find(name, place).fix();
+    }
+
+    // Holds an object in a variable that the program cannot name, and gives its name in C.
+    holdUnnamed(place: Place, value: Value): Text {
+        let code = this.temporary();
+        this.define(code, value, value.type());
+        this.variables.innermost().variables().addNamed(Named.coded(place, Text.create(), value.type(), code));
+        return code;
     }
 
     // Declares a variable in C with a value. An object is held.
     define(code: Text, value: Value, type: Type): void {
-        if (this.program.isObject(type)) {
+        if (this.program.typeRules().isObject(type)) {
             this.emit(Form.of("reex_obj *$1 = $2;").with(code).with(value.kept()).text());
         } else {
             this.emit(Form.of("$1 $2 = $3;").with(type.inC()).with(code).with(value.code()).text());
@@ -129,7 +143,7 @@ class Body {
 
     // Releases the variables of all scopes, before a return.
     releaseAll(): void {
-        let scope = this.scope;
+        let scope = this.variables.innermost();
         this.releaseScope(scope);
         while (scope.isInner()) {
             scope = scope.outer();
@@ -139,13 +153,13 @@ class Body {
 
     // Releases the variables of a scope, the last one first.
     private releaseScope(scope: Scope): void {
-        this.releaseFrom(scope.variables().firstNamed(), scope.variables().count());
-    }
-    private releaseFrom(variable: Named, left: int): void {
-        if (left == 0) { return; }
-        this.releaseFrom(variable.nextNamed(), left - 1);
-        if (this.program.isObject(variable.type())) {
-            this.emit(Form.of("reex_release($1);").with(variable.code()).text());
+        let i = scope.variables().count();
+        while (i > 0) {
+            i = i - 1;
+            let variable = scope.variables().all().at(i);
+            if (this.program.typeRules().isObject(variable.type())) {
+                this.emit(Form.of("reex_release($1);").with(variable.code()).text());
+            }
         }
     }
 }

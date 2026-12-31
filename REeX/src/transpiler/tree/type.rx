@@ -12,12 +12,18 @@ class Type {
     factory of(name: Text) { this.name = name; }
     factory called(name: string) { this.name = Text.of(name); }
 
+    factory listOf(element: Type) { this.name = Form.of("List<$1>").with(element.text()).text(); }
+
     text(): Text { return this.name; }
     is(name: string): bool { return this.name.is(name); }
     same(other: Type): bool { return this.name.equals(other.text()); }
 
     isPrimitive(): bool { return Words.of("int float bool string void").has(this.name); }
     isNumber(): bool { return Words.of("int float").has(this.name); }
+
+    // What a list holds is in element().
+    isList(): bool { return this.name.startsWith("List<"); }
+    element(): Type { return Type.of(this.name.slice(5, this.name.length() - 1)); }
 
     inC(): Text {
         if (this.is("int")) { return Text.of("int32_t"); }

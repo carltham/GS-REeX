@@ -12,7 +12,7 @@ class Named {
     private name: Text;
     private type: Type;
     private code: Text;
-    private following: Named;
+    private fixed: bool;
 
     factory of(place: Place, name: Text) {
         this.place = place;
@@ -35,6 +35,7 @@ class Named {
     type(): Type { return this.type; }
     code(): Text { return this.code; }
 
-    nextNamed(): Named { return this.following; }
-    setNextNamed(named: Named): void { this.following = named; }
+    // A fixed variable is not given another value.
+    fix(): void { this.fixed = true; }
+    isFixed(): bool { return this.fixed; }
 }

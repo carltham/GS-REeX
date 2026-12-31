@@ -20,7 +20,6 @@ class Method {
     private returned: Type;
     private block: Block;
     private hidden: bool;
-    private following: Method;
 
     factory of(place: Place, owner: Text, name: Text, parameters: Names, returned: Type, block: Block) {
         this.place = place;
@@ -56,7 +55,7 @@ class Method {
     signature(): Text { return Form.of("($1): $2").with(this.parameters.types()).with(this.returned.text()).text(); }
 
     checkTypes(program: Program, place: Place): void {
-        if (!this.returned.is("void")) { program.checkType(this.returned, place); }
+        if (!this.returned.is("void")) { program.typeRules().checkType(this.returned, place); }
         this.parameters.checkTypes(program, place);
     }
 
@@ -76,7 +75,4 @@ class Method {
     head(): Text {
         return Form.of("static $1 $2($3)").with(this.type().inC()).with(this.nameInC()).with(this.parametersInC()).text();
     }
-
-    nextMethod(): Method { return this.following; }
-    setNextMethod(method: Method): void { this.following = method; }
 }

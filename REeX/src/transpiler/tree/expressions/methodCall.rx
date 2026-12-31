@@ -6,11 +6,11 @@ import "REeXPlus/text"
 import "transpiler/common/codeList"
 import "transpiler/common/form"
 import "transpiler/common/place"
-import "transpiler/tree/expressions/argumentList"
 import "transpiler/tree/expressions/bytesCall"
 import "transpiler/tree/expressions/bytesFactoryCall"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/expressions/factoryCall"
+import "transpiler/tree/expressions/listCall"
 import "transpiler/tree/method"
 import "transpiler/writing/body"
 import "transpiler/writing/call"
@@ -19,9 +19,9 @@ import "transpiler/writing/value"
 class MethodCall extends Expression {
     private object: Expression;
     private name: Text;
-    private arguments: ArgumentList;
+    private arguments: List<Expression>;
 
-    factory of(place: Place, object: Expression, name: Text, arguments: ArgumentList) {
+    factory of(place: Place, object: Expression, name: Text, arguments: List<Expression>) {
         super.at(place);
         this.object = object;
         this.name = name;
@@ -35,20 +35,21 @@ class MethodCall extends Expression {
             return FactoryCall.of(this.place(), class_, this.name, this.arguments).translate(body);
         }
         let object = this.object.translate(body);
-        if (!body.program().isObject(object.type())) {
+        if (!body.program().typeRules().isObject(object.type())) {
             this.place().stop(Form.of("'$1' called on $2, which is not an object").with(this.name).with(object.type().text()).text());
         }
         if (object.type().is("Bytes")) {
             return BytesCall.of(this.place(), this.object, this.name, this.arguments).translate(body);
         }
+        if (object.type().isList()) { return ListCall.of(this.place(), object, this.name, this.arguments).translate(body); }
         return this.called(object, body);
     }
 
     private called(object: Value, body: Body): Value {
         let type = object.type().text();
         let declared = body.program().declared(type);
-        if (declared.methods().has(this.name) && declared.methods().method(this.name).isHidden()) {
-            return this.calledHidden(object, declared.methods().method(this.name), body);
+        if (declared.hasOwn(this.name) && declared.own(this.name).isHidden()) {
+            return this.calledHidden(object, declared.own(this.name), body);
         }
         if (!declared.hasMethod(this.name)) {
             this.place().stop(Form.of("'$1' has no method '$2'").with(type).with(this.name).text());

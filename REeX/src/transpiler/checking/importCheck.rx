@@ -1,0 +1,37 @@
+// Whether each file imports what it uses.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "transpiler/common/form"
+import "transpiler/reading/files"
+import "transpiler/reading/sourceFile"
+import "transpiler/reading/token"
+
+class ImportCheck {
+    private files: Files;
+
+    factory of(files: Files) { this.files = files; }
+
+    check(): void {
+        for (file of this.files.sources()) {
+            let afterDot = false;
+            for (token of file.tokens()) {
+                if (token.is("id") && !afterDot) { this.checkName(token, file); }
+                afterDot = token.isSign(".");
+            }
+        }
+    }
+
+    private checkName(token: Token, file: SourceFile): void {
+        if (!this.files.program().has(token.text())) { return; }
+        let declared = this.files.program().lastDeclared(token.text());
+        let home = declared.place().file();
+        if (home.equals(file.name())) { return; }
+        if (declared.isHidden()) {
+            token.place().stop(Form.of("'$1' is private in $2").with(token.text()).with(home).text());
+        }
+        if (!file.imported().has(home)) {
+            token.place().stop(Form.of("'$1' is in $2, which is not imported").with(token.text()).with(home).text());
+        }
+    }
+}

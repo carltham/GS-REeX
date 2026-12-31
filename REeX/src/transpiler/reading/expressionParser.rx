@@ -8,11 +8,11 @@ import "transpiler/common/place"
 import "transpiler/common/words"
 import "transpiler/reading/reader"
 import "transpiler/reading/token"
-import "transpiler/tree/expressions/argumentList"
 import "transpiler/tree/expressions/arithmetic"
 import "transpiler/tree/expressions/equality"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/expressions/field"
+import "transpiler/tree/expressions/listFactoryCall"
 import "transpiler/tree/expressions/literal"
 import "transpiler/tree/expressions/logic"
 import "transpiler/tree/expressions/methodCall"
@@ -33,12 +33,12 @@ class ExpressionParser {
 
     expression(): Expression { return this.level(0); }
 
-    arguments(): ArgumentList {
-        let found = ArgumentList.create();
+    arguments(): List<Expression> {
+        let found = List<Expression>.create();
         this.reader.expect("(");
         if (!this.reader.sees(")")) {
-            found.addExpression(this.expression());
-            while (this.reader.accept(",")) { found.addExpression(this.expression()); }
+            found.add(this.expression());
+            while (this.reader.accept(",")) { found.add(this.expression()); }
         }
         this.reader.expect(")");
         return found;
@@ -105,6 +105,7 @@ class ExpressionParser {
         if (token.is("float")) { return Literal.of(place, token.text(), "float"); }
         if (token.is("str")) { return StringLiteral.of(place, token.text()); }
         if (token.is("id")) {
+            if (token.text().is("List") && this.reader.sees("<")) { return this.listFactory(place); }
             if (this.reader.sees("(")) { return this.call(place, token.text()); }
             return Name.of(place, token.text());
         }
@@ -114,6 +115,14 @@ class ExpressionParser {
         let inner = this.expression();
         this.reader.expect(")");
         return inner;
+    }
+
+    // A call of a list's factory, as List<Door>.create().
+    private listFactory(place: Place): Expression {
+        let type = this.reader.takeListType();
+        this.reader.expect(".");
+        let name = this.reader.takeName("name");
+        return ListFactoryCall.of(place, type, name, this.arguments());
     }
 
     // A call without an object: one of the two that are built in.

@@ -26,5 +26,5 @@ class Name extends Expression {
         return body.variable(this.name, this.place());
     }
 
-    target(body: Body, place: Place): Value { return body.variable(this.name, place); }
+    target(body: Body, place: Place): Value { return body.changeable(this.name, place); }
 }

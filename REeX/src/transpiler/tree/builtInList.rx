@@ -1,0 +1,14 @@
+// The methods of List, a built-in class, for what a list holds.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/tree/builtInMethods"
+import "transpiler/tree/type"
+
+class BuiltInList extends BuiltInMethods {
+    factory of(element: Type, place: Place) {
+        super.read(place, Form.of("add(item: $1): void; count(): int; at(place: int): $2;").with(element.text()).with(element.text()).text());
+    }
+}

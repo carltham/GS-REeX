@@ -7,7 +7,6 @@ import "transpiler/common/codeList"
 import "transpiler/common/form"
 import "transpiler/tree/classDeclaration"
 import "transpiler/tree/method"
-import "transpiler/tree/methods"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
@@ -35,14 +34,10 @@ class ClassWriter {
         let base = Text.of("reex_obj hdr;");
         if (this.one.isExtended()) { base = Form.of("reexs_$1 base;").with(this.one.parent().name()).text(); }
         let fields = Text.create();
-        let field = this.one.fields().firstNamed();
-        let left = this.one.fields().count();
-        while (left > 0) {
+        for (field of this.one.fields().all()) {
             if (fields.length() > 0) { fields.add(32); }
             let name = Form.of("f_$1;").with(field.name()).text();
             fields.addText(field.type().declares(name));
-            field = field.nextNamed();
-            left = left - 1;
         }
         this.output.putLine(Form.of("typedef struct reexs_$1 { $2 $3 } reexs_$1;").with(this.one.name()).with(base).with(fields).text());
     }
@@ -53,13 +48,9 @@ class ClassWriter {
         this.writeHeads(this.one.methods());
         this.writeHeads(this.one.factories());
     }
-    private writeHeads(methods: Methods): void {
-        let method = methods.firstMethod();
-        let left = methods.count();
-        while (left > 0) {
+    private writeHeads(methods: List<Method>): void {
+        for (method of methods) {
             this.output.putLine(Form.of("$1;").with(method.head()).text());
-            method = method.nextMethod();
-            left = left - 1;
         }
     }
 
@@ -67,13 +58,11 @@ class ClassWriter {
     writeDescription(): void {
         let drop = this.writeDrop();
         let slots = CodeList.create();
-        let selector = this.selectors.names().firstNamed();
         let i = 0;
-        while (i < this.selectors.names().count()) {
+        for (selector of this.selectors.names().all()) {
             if (this.one.hasMethod(selector.name())) {
                 slots.addCode(Form.of("[$1] = (reex_fn)$2").withNumber(i).with(this.one.method(selector.name()).nameInC()).text());
             }
-            selector = selector.nextNamed();
             i = i + 1;
         }
         this.output.putLine(Form.of("static const reex_fn reexv_$1[$2] = { $3 };").with(this.one.name()).withNumber(i + 1).with(slots.text()).text());
@@ -88,14 +77,10 @@ class ClassWriter {
     // The function that releases the class's own object fields; gives its name, or NULL.
     private writeDrop(): Text {
         let releases = Text.create();
-        let field = this.one.fields().firstNamed();
-        let left = this.one.fields().count();
-        while (left > 0) {
-            if (this.program.isObject(field.type())) {
+        for (field of this.one.fields().all()) {
+            if (this.program.typeRules().isObject(field.type())) {
                 releases.addText(Form.of("reex_release(((reexs_$1 *)self)->f_$2); ").with(this.one.name()).with(field.name()).text());
             }
-            field = field.nextNamed();
-            left = left - 1;
         }
         if (releases.length() == 0) { return Text.of("NULL"); }
         this.output.putLine(Form.of("static void reexd_$1(reex_obj *self) { $2}").with(this.one.name()).with(releases).text());
@@ -117,15 +102,11 @@ class ClassWriter {
         let above = this.one;
         let more = true;
         while (more) {
-            let factory_ = above.factories().firstMethod();
-            let left = above.factories().count();
-            while (left > 0) {
+            for (factory_ of above.factories()) {
                 if (!written.has(factory_.name())) {
                     written.addNamed(Named.of(factory_.place(), factory_.name()));
                     this.writeMaker(factory_, whole);
                 }
-                factory_ = factory_.nextMethod();
-                left = left - 1;
             }
             more = above.isExtended();
             above = above.parent();
@@ -152,13 +133,9 @@ class ClassWriter {
         this.writeFunctions(this.one.methods());
         this.writeFunctions(this.one.factories());
     }
-    private writeFunctions(methods: Methods): void {
-        let method = methods.firstMethod();
-        let left = methods.count();
-        while (left > 0) {
+    private writeFunctions(methods: List<Method>): void {
+        for (method of methods) {
             Body.of(method, this.program, this.selectors, this.output).writeFunction();
-            method = method.nextMethod();
-            left = left - 1;
         }
     }
 }

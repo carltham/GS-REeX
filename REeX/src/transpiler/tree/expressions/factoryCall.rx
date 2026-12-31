@@ -5,7 +5,6 @@
 import "REeXPlus/text"
 import "transpiler/common/form"
 import "transpiler/common/place"
-import "transpiler/tree/expressions/argumentList"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/type"
 import "transpiler/writing/body"
@@ -15,9 +14,9 @@ import "transpiler/writing/value"
 class FactoryCall extends Expression {
     private created: Text;
     private name: Text;
-    private arguments: ArgumentList;
+    private arguments: List<Expression>;
 
-    factory of(place: Place, created: Text, name: Text, arguments: ArgumentList) {
+    factory of(place: Place, created: Text, name: Text, arguments: List<Expression>) {
         super.at(place);
         this.created = created;
         this.name = name;

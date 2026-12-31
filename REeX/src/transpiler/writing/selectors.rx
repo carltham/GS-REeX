@@ -5,9 +5,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
+import "transpiler/checking/programCheck"
 import "transpiler/common/form"
 import "transpiler/tree/method"
-import "transpiler/tree/methods"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
@@ -18,7 +18,7 @@ class Selectors {
 
     factory of(program: Program) {
         this.found = Names.create();
-        program.checkAll(this);
+        ProgramCheck.of(program, this).check();
         this.sorted = this.inOrder();
     }
 
@@ -26,14 +26,10 @@ class Selectors {
     numberOf(name: Text): int { return this.sorted.indexOf(name); }
 
     // Adds methods, which are checked too.
-    collectFrom(methods: Methods, program: Program): void {
-        let method = methods.firstMethod();
-        let left = methods.count();
-        while (left > 0) {
+    collectFrom(methods: List<Method>, program: Program): void {
+        for (method of methods) {
             method.checkTypes(program, method.place());
             if (!method.isHidden()) { this.collectMethod(method); }
-            method = method.nextMethod();
-            left = left - 1;
         }
     }
 
@@ -52,15 +48,11 @@ class Selectors {
         let last = Text.create();
         while (ordered.count() < this.found.count()) {
             let least = last;
-            let named = this.found.firstNamed();
-            let left = this.found.count();
-            while (left > 0) {
+            for (named of this.found.all()) {
                 let name = named.name();
                 if (this.isBefore(last, name) && (least.equals(last) || this.isBefore(name, least))) { least = name; }
-                named = named.nextNamed();
-                left = left - 1;
             }
-            ordered.addNamed(Named.of(this.found.firstNamed().place(), least));
+            ordered.addNamed(Named.of(this.found.all().at(0).place(), least));
             last = least;
         }
         return ordered;

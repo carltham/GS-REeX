@@ -1,0 +1,27 @@
+// The methods of a built-in class, read from their declarations.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/common/place"
+import "transpiler/reading/declarationParser"
+import "transpiler/reading/lexer"
+import "transpiler/reading/reader"
+import "transpiler/tree/declaration"
+import "transpiler/tree/method"
+import "transpiler/tree/program"
+
+class BuiltInMethods {
+    private declaration: Declaration;
+
+    factory read(place: Place, declarations: Text) {
+        let source = Form.of("interface BuiltIn { $1 }").with(declarations).text();
+        let program = Program.empty(place);
+        DeclarationParser.of(Reader.from(Lexer.of(source, place.file()).tokens())).declareIn(program);
+        this.declaration = program.declared(Text.of("BuiltIn"));
+    }
+
+    hasMethod(name: Text): bool { return this.declaration.hasMethod(name); }
+    method(name: Text): Method { return this.declaration.method(name); }
+}

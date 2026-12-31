@@ -34,8 +34,8 @@ class Let extends Statement {
         let type = value.type();
         if (type.is("void")) { this.place().stop(Text.of("a let needs a value")); }
         if (this.isTyped) {
-            body.program().checkType(this.type, this.place());
-            body.program().need(type, this.type, this.place(), Form.of("let $1").with(this.name).text());
+            body.program().typeRules().checkType(this.type, this.place());
+            body.program().typeRules().need(type, this.type, this.place(), Form.of("let $1").with(this.name).text());
             type = this.type;
         }
         body.declare(this.place(), this.name, value, type);

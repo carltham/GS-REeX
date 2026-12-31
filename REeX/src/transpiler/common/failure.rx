@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import "REeXPlus/file"
+import "REeXPlus/stream"
 import "REeXPlus/text"
 import "transpiler/common/form"
 

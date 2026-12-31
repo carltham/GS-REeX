@@ -8,6 +8,7 @@ import "transpiler/common/form"
 import "transpiler/common/path"
 import "transpiler/reading/files"
 import "transpiler/reading/sourceFile"
+import "transpiler/tree/classDeclaration"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
@@ -19,7 +20,7 @@ class Generator {
     private files: Files;
     private program: Program;
     private selectors: Selectors;
-    private classes: Names;    // each after the one it builds on
+    private classes: List<ClassDeclaration>;    // each after the one it builds on
     private output: Output;    // the C file that is written now
 
     factory of(files: Files) {
@@ -29,8 +30,8 @@ class Generator {
         this.classes = this.program.orderedClasses();
     }
 
-    private writer(name: Text): ClassWriter {
-        return ClassWriter.of(this.program.classNamed(name), this.program, this.selectors, this.output);
+    private writer(one: ClassDeclaration): ClassWriter {
+        return ClassWriter.of(one, this.program, this.selectors, this.output);
     }
 
     // Starts a C file made from an .rx file.
@@ -41,21 +42,13 @@ class Generator {
 
     // What the whole program shares: the classes, and the first line of each of their functions.
     private writeShared(makers: bool): void {
-        let one = this.classes.firstNamed();
-        let left = this.classes.count();
-        while (left > 0) {
-            this.writer(one.name()).writeStructure();
-            one = one.nextNamed();
-            left = left - 1;
+        for (one of this.classes) {
+            this.writer(one).writeStructure();
         }
         this.output.putLine(Text.create());
-        one = this.classes.firstNamed();
-        left = this.classes.count();
-        while (left > 0) {
-            this.writer(one.name()).writePrototypes();
-            if (makers) { this.writer(one.name()).writeMakers(false); }
-            one = one.nextNamed();
-            left = left - 1;
+        for (one of this.classes) {
+            this.writer(one).writePrototypes();
+            if (makers) { this.writer(one).writeMakers(false); }
         }
         this.output.putLine(Text.create());
     }
@@ -69,40 +62,38 @@ class Generator {
         this.begin(Output.create(), this.files.firstFile());
         this.output.putLine(Text.of("#include \"reex.h\"\n"));
         this.writeShared(false);
-        let one = this.classes.firstNamed();
-        let left = this.classes.count();
-        while (left > 0) {
-            this.writer(one.name()).writeDescription();
-            one = one.nextNamed();
-            left = left - 1;
+        for (one of this.classes) {
+            this.writer(one).writeDescription();
         }
-        one = this.classes.firstNamed();
-        left = this.classes.count();
-        while (left > 0) {
-            this.writer(one.name()).writeBodies();
-            one = one.nextNamed();
-            left = left - 1;
+        for (one of this.classes) {
+            this.writer(one).writeBodies();
         }
         this.writeStart();
         return this.output.text();
     }
 
-    // Writes C for reading in a folder that is there: a file for each .rx file, and one with what
-    // they share.
+    // Writes C for reading in a folder that is there: a file for each .rx file, in the same folders
+    // as those, and one with what they share.
     writeParts(folder: Path): void {
         let written = Names.create();
-        let file = this.files.firstFile();
-        let left = this.files.count();
-        while (left > 0) {
+        for (file of this.files.sources()) {
             if (written.has(file.nameInC())) {
                 Failure.because(Form.of("two files would become $1").with(file.nameInC()).text()).report();
             }
             written.addNamed(Named.of(this.program.start(), file.nameInC()));
+            this.makeFolders(folder, file.nameInC());
             folder.to(file.nameInC()).save(this.partOf(file));
-            file = file.nextFile();
-            left = left - 1;
         }
         folder.to(Text.of("declarations.h")).save(this.declarations());
+    }
+
+    // Makes the folders that a file is in, in a folder that is there.
+    private makeFolders(folder: Path, name: Text): void {
+        let i = 0;
+        while (i < name.length()) {
+            if (name.at(i) == 47) { platform("mkdir", folder.to(name.slice(0, i)).text().bytes(), 511); }
+            i = i + 1;
+        }
     }
 
     private declarations(): Text {
@@ -118,30 +109,22 @@ class Generator {
     private partOf(file: SourceFile): Text {
         let isFirst = file == this.files.firstFile();
         this.begin(Output.reading(file), file);
-        this.output.putLine(Text.of("#include \"declarations.h\""));
         if (isFirst) { this.writeIncludes(); }
         this.output.putLine(Text.create());
-        let one = this.classes.firstNamed();
-        let left = this.classes.count();
-        while (left > 0) {
+        for (one of this.classes) {
             if (one.place().file().equals(file.name())) {
-                this.writer(one.name()).writeDescription();
-                this.writer(one.name()).writeBodies();
+                this.writer(one).writeDescription();
+                this.writer(one).writeBodies();
             }
-            one = one.nextNamed();
-            left = left - 1;
         }
         if (isFirst) { this.writeStart(); }
         return this.output.text();
     }
 
     private writeIncludes(): void {
-        let file = this.files.firstFile();
-        let left = this.files.count() - 1;
-        while (left > 0) {
-            file = file.nextFile();
-            this.output.putLine(Form.of("#include \"$1\"").with(file.nameInC()).text());
-            left = left - 1;
+        this.output.putLine(Text.of("#include \"declarations.h\""));
+        for (file of this.files.sources()) {
+            if (file != this.files.firstFile()) { this.output.putLine(Form.of("#include \"$1\"").with(file.nameInC()).text()); }
         }
     }
 }

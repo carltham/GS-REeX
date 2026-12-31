@@ -1,32 +1,20 @@
-// The factories and the methods of Bytes, the one built-in class.
+// The factories and the methods of Bytes, a built-in class.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
-import "transpiler/reading/declarationParser"
-import "transpiler/reading/lexer"
-import "transpiler/reading/reader"
-import "transpiler/tree/methods"
-import "transpiler/tree/program"
+import "transpiler/tree/builtInMethods"
 
 class BuiltInBytes {
-    private factories: Methods;
-    private methods: Methods;
+    private factories: BuiltInMethods;
+    private methods: BuiltInMethods;
 
     factory at(place: Place) {
-        this.factories = this.readMethods(place, "create(size: int): Bytes; of(text: string): Bytes; }");
-        this.methods = this.readMethods(place, "length(): int; get(at: int): int; set(at: int, value: int): void; }");
+        this.factories = BuiltInMethods.read(place, Text.of("create(size: int): Bytes; of(text: string): Bytes;"));
+        this.methods = BuiltInMethods.read(place, Text.of("length(): int; get(at: int): int; set(at: int, value: int): void;"));
     }
 
-    private readMethods(place: Place, methods: string): Methods {
-        let source = Form.of("interface Bytes { $1").with(Text.of(methods)).text();
-        let program = Program.empty(place);
-        DeclarationParser.of(Reader.from(Lexer.of(source, place.file()).tokens())).declareIn(program);
-        return program.declared(Text.of("Bytes")).methods();
-    }
-
-    factories(): Methods { return this.factories; }
-    methods(): Methods { return this.methods; }
+    ofClass(): BuiltInMethods { return this.factories; }
+    ofObject(): BuiltInMethods { return this.methods; }
 }

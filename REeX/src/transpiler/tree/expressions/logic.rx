@@ -11,8 +11,8 @@ import "transpiler/writing/value"
 class Logic extends Binary {
     combine(left: Value, right: Value, body: Body): Value {
         let what = Form.of("'$1'").with(this.sign()).text();
-        body.program().need(left.type(), Type.called("bool"), this.place(), what);
-        body.program().need(right.type(), Type.called("bool"), this.place(), what);
+        body.program().typeRules().need(left.type(), Type.called("bool"), this.place(), what);
+        body.program().typeRules().need(right.type(), Type.called("bool"), this.place(), what);
         return Value.plain(this.joined(left, right), "bool");
     }
 }

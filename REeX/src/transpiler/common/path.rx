@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import "REeXPlus/file"
+import "REeXPlus/stream"
 import "REeXPlus/text"
 import "transpiler/common/failure"
 import "transpiler/common/form"
@@ -35,6 +35,13 @@ class Path {
         let form = "$1/$2";
         if (this.path.at(size - 1) == 47) { form = "$1$2"; }
         return Path.of(Form.of(form).with(this.path).with(path).text());
+    }
+
+    // The path counted from a folder that it is in; empty if it is not in it.
+    countedFrom(folder: Path): Text {
+        let start = folder.to(Text.create()).text();
+        if (!this.path.slice(0, start.length()).equals(start)) { return Text.create(); }
+        return this.path.slice(start.length(), this.path.length());
     }
 
     // Without needless parts, such as in a/./b and a/../b.

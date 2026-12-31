@@ -6,7 +6,6 @@ import "REeXPlus/text"
 import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/classDeclaration"
-import "transpiler/tree/expressions/argumentList"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/method"
 import "transpiler/writing/body"
@@ -15,9 +14,9 @@ import "transpiler/writing/value"
 
 class SuperCall extends Expression {
     private name: Text;
-    private arguments: ArgumentList;
+    private arguments: List<Expression>;
 
-    factory of(place: Place, name: Text, arguments: ArgumentList) {
+    factory of(place: Place, name: Text, arguments: List<Expression>) {
         super.at(place);
         this.name = name;
         this.arguments = arguments;

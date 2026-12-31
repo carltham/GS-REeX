@@ -14,7 +14,6 @@ import "transpiler/tree/method"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
-import "transpiler/tree/type"
 
 class DeclarationParser {
     private reader: Reader;
@@ -77,7 +76,7 @@ class DeclarationParser {
     private typed(name: Text): Named {
         let place = this.reader.place();
         this.reader.expect(":");
-        return Named.typed(place, name, Type.of(this.reader.takeName("type")));
+        return Named.typed(place, name, this.reader.takeType());
     }
 
     private interfaceDeclared(place: Place): Declaration {
@@ -88,7 +87,7 @@ class DeclarationParser {
             let name = this.reader.takeName("name");
             let parameters = this.parameters();
             this.reader.expect(":");
-            found.methods().addMethod(Method.declared(start, name, parameters, Type.of(this.reader.takeName("type"))));
+            found.methods().add(Method.declared(start, name, parameters, this.reader.takeType()));
             this.reader.expect(";");
         }
         return found;
@@ -115,20 +114,20 @@ class DeclarationParser {
         if (this.reader.accept("factory")) {
             let name = this.reader.takeName("name");
             let parameters = this.parameters();
-            owner.factories().addMethod(Factory.of(start, owner.name(), name, parameters, this.statements.block()));
+            owner.factories().add(Factory.of(start, owner.name(), name, parameters, this.statements.block()));
         } else {
             let hidden = this.reader.accept("private");
             let name = this.reader.takeName("name");
             if (this.reader.sees("(")) {
                 let parameters = this.parameters();
                 this.reader.expect(":");
-                let type = Type.of(this.reader.takeName("type"));
+                let type = this.reader.takeType();
                 let method = Method.of(start, owner.name(), name, parameters, type, this.statements.block());
                 if (hidden) { method.hide(); }
-                owner.methods().addMethod(method);
+                owner.methods().add(method);
             } else {
                 this.reader.expect(":");
-                owner.fields().addNamed(Named.typed(start, name, Type.of(this.reader.takeName("type"))));
+                owner.fields().addNamed(Named.typed(start, name, this.reader.takeType()));
                 this.reader.expect(";");
             }
         }

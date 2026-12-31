@@ -7,14 +7,10 @@ import "transpiler/writing/body"
 
 class Statement {
     private place: Place;
-    private following: Statement;
 
     factory at(place: Place) { this.place = place; }
 
     place(): Place { return this.place; }
 
     writeTo(body: Body): void { }
-
-    nextStatement(): Statement { return this.following; }
-    setNextStatement(statement: Statement): void { this.following = statement; }
 }

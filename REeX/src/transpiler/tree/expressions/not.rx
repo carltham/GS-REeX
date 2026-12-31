@@ -20,7 +20,7 @@ class Not extends Expression {
 
     translate(body: Body): Value {
         let value = this.value.translate(body);
-        body.program().need(value.type(), Type.called("bool"), this.place(), Text.of("'!'"));
+        body.program().typeRules().need(value.type(), Type.called("bool"), this.place(), Text.of("'!'"));
         return Value.plain(Form.of("(!$1)").with(value.code()).text(), "bool");
     }
 }

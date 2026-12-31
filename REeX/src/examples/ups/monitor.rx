@@ -1,0 +1,26 @@
+// Watches a source of power, and warns when its battery is low.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "powerSource"
+
+class Monitor {
+    private source: PowerSource;
+    private warnings: int;
+
+    factory watch(source: PowerSource) {
+        this.source = source;
+        this.warnings = 0;
+    }
+
+    check(): void {
+        print(this.source.name());
+        print(this.source.charge());
+        if (this.source.onBattery() && this.source.charge() < 20) {
+            this.warnings = this.warnings + 1;
+            print("warning: battery low");
+        }
+    }
+
+    warningCount(): int { return this.warnings; }
+}

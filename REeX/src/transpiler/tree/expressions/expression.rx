@@ -9,7 +9,6 @@ import "transpiler/writing/value"
 
 class Expression {
     private place: Place;
-    private following: Expression;
 
     factory at(place: Place) { this.place = place; }
 
@@ -31,7 +30,4 @@ class Expression {
         place.stop(Text.of("only a variable or 'this.field' can be assigned to"));
         return this.translate(body);
     }
-
-    nextExpression(): Expression { return this.following; }
-    setNextExpression(expression: Expression): void { this.following = expression; }
 }

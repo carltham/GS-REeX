@@ -5,7 +5,6 @@
 import "REeXPlus/text"
 import "transpiler/common/form"
 import "transpiler/common/place"
-import "transpiler/tree/expressions/argumentList"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/type"
 import "transpiler/writing/body"
@@ -13,18 +12,18 @@ import "transpiler/writing/call"
 import "transpiler/writing/value"
 
 class PrintCall extends Expression {
-    private arguments: ArgumentList;
+    private arguments: List<Expression>;
 
-    factory of(place: Place, arguments: ArgumentList) {
+    factory of(place: Place, arguments: List<Expression>) {
         super.at(place);
         this.arguments = arguments;
     }
 
     translate(body: Body): Value {
         if (this.arguments.count() != 1) { this.place().stop(Text.of("print takes 1 argument")); }
-        let value = this.arguments.firstExpression().translate(body);
+        let value = this.arguments.at(0).translate(body);
         if (value.type().is("void")) { this.place().stop(Text.of("print needs a value")); }
-        if (!body.program().isObject(value.type())) {
+        if (!body.program().typeRules().isObject(value.type())) {
             return Value.plain(Form.of("reex_print_$1($2)").with(value.type().text()).with(value.code()).text(), "void");
         }
         let call = Call.from(body);

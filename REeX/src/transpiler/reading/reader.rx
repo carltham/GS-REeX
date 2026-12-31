@@ -6,21 +6,22 @@ import "REeXPlus/text"
 import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/reading/token"
+import "transpiler/tree/type"
 
 class Reader {
-    private token: Token;
+    private tokens: List<Token>;
+    private next: int;
 
-    factory from(first: Token) { this.token = first; }
+    factory from(tokens: List<Token>) { this.tokens = tokens; }
 
     // The next word or sign, without taking it.
-    peek(): Token { return this.token; }
-    place(): Place { return this.token.place(); }
-    sees(text: string): bool { return this.token.isSign(text); }
+    peek(): Token { return this.tokens.at(this.next); }
+    place(): Place { return this.peek().place(); }
+    sees(text: string): bool { return this.peek().isSign(text); }
 
     take(): Token {
-        let token = this.token;
-        this.token = token.nextToken();
-        return token;
+        this.next = this.next + 1;
+        return this.tokens.at(this.next - 1);
     }
 
     // Takes a sign or word if it is next.
@@ -32,7 +33,7 @@ class Reader {
 
     expect(text: string): void {
         if (!this.accept(text)) {
-            this.place().stop(Form.of("expected '$1' but found '$2'").with(Text.of(text)).with(this.token.text()).text());
+            this.place().stop(Form.of("expected '$1' but found '$2'").with(Text.of(text)).with(this.peek().text()).text());
         }
     }
 
@@ -43,5 +44,20 @@ class Reader {
             token.place().stop(Form.of("expected a $1 but found '$2'").with(Text.of(what)).with(token.text()).text());
         }
         return token.text();
+    }
+
+    // Takes a type: a name, or List with what it holds, as List<Door>.
+    takeType(): Type {
+        let name = this.takeName("type");
+        if (!name.is("List")) { return Type.of(name); }
+        return this.takeListType();
+    }
+
+    // Takes what comes after List: what it holds, as <Door>.
+    takeListType(): Type {
+        this.expect("<");
+        let element = this.takeType();
+        this.expect(">");
+        return Type.listOf(element);
     }
 }

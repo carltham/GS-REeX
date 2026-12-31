@@ -11,7 +11,7 @@ import "transpiler/writing/value"
 
 class Equality extends Binary {
     combine(left: Value, right: Value, body: Body): Value {
-        if (body.program().isObject(left.type()) && body.program().isObject(right.type())) {
+        if (body.program().typeRules().isObject(left.type()) && body.program().typeRules().isObject(right.type())) {
             let call = Call.from(body);
             let first = call.hold(left);
             call.release(first);

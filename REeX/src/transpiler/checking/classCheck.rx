@@ -1,0 +1,86 @@
+// Whether a class is right: what it builds on, its interfaces, and the types in it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/form"
+import "transpiler/tree/classDeclaration"
+import "transpiler/tree/method"
+import "transpiler/tree/program"
+
+class ClassCheck {
+    private one: ClassDeclaration;
+    private program: Program;
+
+    factory of(one: ClassDeclaration, program: Program) {
+        this.one = one;
+        this.program = program;
+    }
+
+    // Stops if something that the class builds on, or a type in it, is not right.
+    check(): void {
+        if (this.one.lacksParent()) { this.stopWith("unknown class '$1'", this.one.parentName()); }
+        this.checkParents(this.program.declarations().count());
+        for (wanted of this.one.interfaces().all()) {
+            if (!this.program.hasInterface(wanted.name())) { this.stopWith("unknown interface '$1'", wanted.name()); }
+        }
+        this.checkFields();
+        this.checkHidden();
+        this.checkParameters(this.one.methods());
+        this.checkParameters(this.one.factories());
+    }
+
+    private stopWith(form: string, name: Text): void { this.one.place().stop(Form.of(form).with(name).text()); }
+
+    // Stops if the classes it builds on go in a circle: then there are more steps than classes.
+    private checkParents(most: int): void {
+        let steps = 0;
+        let above = this.one.parent();
+        let more = this.one.isExtended();
+        while (more) {
+            more = above.isExtended();
+            above = above.parent();
+            steps = steps + 1;
+            if (steps > most) { this.stopWith("class '$1' builds on itself", this.one.name()); }
+        }
+    }
+
+    private checkFields(): void {
+        let i = 0;
+        for (field of this.one.fields().all()) {
+            this.program.typeRules().checkType(field.type(), field.place());
+            if (this.one.fields().indexOf(field.name()) < i) {
+                field.place().stop(Form.of("field '$1' is declared twice").with(field.name()).text());
+            }
+            i = i + 1;
+        }
+    }
+
+    // Stops if a private method has the name of one that others may call on what the class builds on.
+    private checkHidden(): void {
+        for (method of this.one.methods()) {
+            if (method.isHidden() && this.one.isExtended() && this.one.parent().hasMethod(method.name())) {
+                method.place().stop(Form.of("method '$1' cannot be private: '$2' has it for others").with(method.name()).with(this.one.parent().name()).text());
+            }
+        }
+    }
+
+    private checkParameters(methods: List<Method>): void {
+        for (method of methods) {
+            method.parameters().checkTypes(this.program, method.place());
+        }
+    }
+
+    // Stops if the class lacks a method of an interface that it implements.
+    checkInterfaces(): void {
+        for (wanted of this.one.interfaces().all()) {
+            let methods = this.program.declared(wanted.name()).methods();
+            for (method of methods) {
+                if (!this.one.hasMethod(method.name())) {
+                    this.one.place().stop(Form.of("class '$1' implements '$2' but has no method '$3'")
+                        .with(this.one.name()).with(wanted.name()).with(method.name()).text());
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+// A UPS of any make.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "powerSource"
+
+class Ups implements PowerSource {
+    private level: int;
+    private battery: bool;
+
+    factory create(level: int) {
+        this.level = level;
+        this.battery = false;
+    }
+
+    name(): string { return "generic UPS"; }
+    charge(): int { return this.level; }
+    onBattery(): bool { return this.battery; }
+
+    drain(amount: int): void {
+        this.battery = true;
+        this.level = this.level - amount;
+        if (this.level < 0) { this.level = 0; }
+    }
+}

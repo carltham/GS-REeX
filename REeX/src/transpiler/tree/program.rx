@@ -1,77 +1,63 @@
-// The whole program: all classes and interfaces, and what their types can be used as.
+// The whole program: all classes and interfaces.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
-import "transpiler/common/words"
 import "transpiler/tree/builtInBytes"
 import "transpiler/tree/classDeclaration"
 import "transpiler/tree/declaration"
-import "transpiler/tree/named"
-import "transpiler/tree/names"
-import "transpiler/tree/type"
-import "transpiler/writing/selectors"
+import "transpiler/tree/typeRules"
 
 class Program {
     private start: Place;     // the first line of the first file
     private bytes: BuiltInBytes;
-    private count: int;
-    private first: Declaration;
-    private last: Declaration;
-    private classCount: int;
-    private firstClass: ClassDeclaration;
-    private lastClass: ClassDeclaration;
+    private declarations: List<Declaration>;
+    private classes: List<ClassDeclaration>;
 
-    factory empty(start: Place) { this.start = start; }
+    // One without Bytes, whose own declarations are read with it.
+    factory empty(start: Place) {
+        this.start = start;
+        this.declarations = List<Declaration>.create();
+        this.classes = List<ClassDeclaration>.create();
+    }
     factory of(start: Place) {
         this.start = start;
+        this.declarations = List<Declaration>.create();
+        this.classes = List<ClassDeclaration>.create();
         this.bytes = BuiltInBytes.at(start);
     }
 
     start(): Place { return this.start; }
     builtIn(): BuiltInBytes { return this.bytes; }
 
-    addDeclaration(one: Declaration): void {
-        if (this.count == 0) { this.first = one; } else { this.last.setNextDeclaration(one); }
-        this.last = one;
-        this.count = this.count + 1;
-    }
+    addDeclaration(one: Declaration): void { this.declarations.add(one); }
     addClass(one: ClassDeclaration): void {
         this.addDeclaration(one);
-        if (this.classCount == 0) { this.firstClass = one; } else { this.lastClass.setNextClass(one); }
-        this.lastClass = one;
-        this.classCount = this.classCount + 1;
+        this.classes.add(one);
     }
+    declarations(): List<Declaration> { return this.declarations; }
+    classes(): List<ClassDeclaration> { return this.classes; }
 
-    count(): int { return this.count; }
+    typeRules(): TypeRules { return TypeRules.of(this); }
 
     has(name: Text): bool {
-        let one = this.first;
-        let left = this.count;
-        while (left > 0) {
+        for (one of this.declarations) {
             if (one.name().equals(name)) { return true; }
-            one = one.nextDeclaration();
-            left = left - 1;
         }
         return false;
     }
 
     // The first and the last that is declared with a name; only when has() is true.
     declared(name: Text): Declaration {
-        let one = this.first;
-        while (!one.name().equals(name)) { one = one.nextDeclaration(); }
-        return one;
+        for (one of this.declarations) {
+            if (one.name().equals(name)) { return one; }
+        }
     }
     lastDeclared(name: Text): Declaration {
-        let found = this.first;
-        let one = this.first;
-        let left = this.count;
-        while (left > 0) {
+        let found = this.declarations.at(0);
+        for (one of this.declarations) {
             if (one.name().equals(name)) { found = one; }
-            one = one.nextDeclaration();
-            left = left - 1;
         }
         return found;
     }
@@ -79,125 +65,31 @@ class Program {
     hasInterface(name: Text): bool { return this.has(name) && this.declared(name).isInterface(); }
 
     isClass(name: Text): bool {
-        let one = this.firstClass;
-        let left = this.classCount;
-        while (left > 0) {
+        for (one of this.classes) {
             if (one.name().equals(name)) { return true; }
-            one = one.nextClass();
-            left = left - 1;
         }
         return false;
     }
 
     // The class with a name; only when isClass() is true.
     classNamed(name: Text): ClassDeclaration {
-        let one = this.firstClass;
-        while (!one.name().equals(name)) { one = one.nextClass(); }
-        return one;
+        for (one of this.classes) {
+            if (one.name().equals(name)) { return one; }
+        }
     }
 
-    // The names of the classes, each after the one it builds on.
-    orderedClasses(): Names {
-        let found = Names.create();
-        let one = this.firstClass;
-        let left = this.classCount;
-        while (left > 0) {
-            this.order(one, found);
-            one = one.nextClass();
-            left = left - 1;
-        }
+    // The classes, each after the one it builds on.
+    orderedClasses(): List<ClassDeclaration> {
+        let found = List<ClassDeclaration>.create();
+        for (one of this.classes) { this.order(one, found); }
         return found;
     }
 
-    private order(one: ClassDeclaration, ordered: Names): void {
-        if (ordered.has(one.name())) { return; }
+    private order(one: ClassDeclaration, ordered: List<ClassDeclaration>): void {
+        for (there of ordered) {
+            if (there == one) { return; }
+        }
         if (one.isExtended()) { this.order(one.parent(), ordered); }
-        ordered.addNamed(Named.of(one.place(), one.name()));
-    }
-
-    // ------------------------------------------------------------ types
-
-    isObject(type: Type): bool {
-        if (type.isPrimitive()) { return false; }
-        return type.is("Bytes") || this.isClass(type.text()) || this.hasInterface(type.text());
-    }
-
-    // Stops if a type is not known, or is void, which is only for what returns nothing.
-    checkType(type: Type, place: Place): void {
-        if (type.is("void")) { place.stop(Text.of("'void' is only allowed as a return type")); }
-        if (!type.isPrimitive() && !this.isObject(type)) {
-            place.stop(Form.of("unknown type '$1'").with(type.text()).text());
-        }
-    }
-
-    // Stops if a value of one type cannot be used as another; what says what it is for.
-    need(from: Type, to: Type, place: Place, what: Text): void {
-        if (from.same(to) || from.is("int") && to.is("float")) { return; }
-        if (!from.isPrimitive() && this.isClass(from.text()) && this.classNamed(from.text()).isA(to.text())) { return; }
-        place.stop(Form.of("$1: expected $2 but got $3").with(what).with(to.text()).with(from.text()).text());
-    }
-
-    // ------------------------------------------------------------ checks
-
-    // Stops if something is not declared as it must be. The names of the methods are collected.
-    checkAll(selectors: Selectors): void {
-        this.checkNames();
-        let one = this.firstClass;
-        let left = this.classCount;
-        while (left > 0) {
-            one.link(this);
-            one = one.nextClass();
-            left = left - 1;
-        }
-        one = this.firstClass;
-        left = this.classCount;
-        while (left > 0) {
-            one.check(this);
-            one = one.nextClass();
-            left = left - 1;
-        }
-        this.collect(selectors, false);
-        this.collect(selectors, true);
-        one = this.firstClass;
-        left = this.classCount;
-        while (left > 0) {
-            one.checkInterfaces(this);
-            one = one.nextClass();
-            left = left - 1;
-        }
-        this.checkStart();
-    }
-
-    // A program starts with the first object that is created: Main.create().
-    private checkStart(): void {
-        let main = Text.of("Main");
-        let create = Text.of("create");
-        if (!this.isClass(main) || !this.classNamed(main).hasFactory(create)
-            || this.classNamed(main).factoryNamed(create).parameters().count() > 0) {
-            this.start.stop(Text.of("the program needs 'class Main' with 'factory create()'"));
-        }
-    }
-
-    private checkNames(): void {
-        let one = this.first;
-        let left = this.count;
-        while (left > 0) {
-            if (this.declared(one.name()) != one || Words.of("int float bool string void Bytes platform").has(one.name())) {
-                one.place().stop(Form.of("'$1' is declared twice").with(one.name()).text());
-            }
-            one = one.nextDeclaration();
-            left = left - 1;
-        }
-    }
-
-    // Collects the names of the methods of all interfaces, or of all classes.
-    private collect(selectors: Selectors, interfaces: bool): void {
-        let one = this.first;
-        let left = this.count;
-        while (left > 0) {
-            if (one.isInterface() == interfaces) { selectors.collectFrom(one.methods(), this); }
-            one = one.nextDeclaration();
-            left = left - 1;
-        }
+        ordered.add(one);
     }
 }

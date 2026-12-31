@@ -7,7 +7,6 @@ import "REeXPlus/text"
 import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/reading/lexer"
-import "transpiler/tree/expressions/argumentList"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/type"
 import "transpiler/writing/body"
@@ -15,9 +14,9 @@ import "transpiler/writing/call"
 import "transpiler/writing/value"
 
 class PlatformCall extends Expression {
-    private arguments: ArgumentList;
+    private arguments: List<Expression>;
 
-    factory of(place: Place, arguments: ArgumentList) {
+    factory of(place: Place, arguments: List<Expression>) {
         super.at(place);
         this.arguments = arguments;
     }
@@ -25,9 +24,9 @@ class PlatformCall extends Expression {
     translate(body: Body): Value {
         let name = this.functionName();
         let call = Call.from(body);
-        let argument = this.arguments.firstExpression().nextExpression();
-        let left = this.arguments.count() - 1;
-        while (left > 0) {
+        let i = 1;
+        while (i < this.arguments.count()) {
+            let argument = this.arguments.at(i);
             let value = argument.translate(body);
             if (value.type().is("Bytes")) {
                 let holder = call.hold(value);
@@ -38,8 +37,7 @@ class PlatformCall extends Expression {
             } else {
                 this.place().stop(Form.of("platform takes only int and Bytes but got $1").with(value.type().text()).text());
             }
-            argument = argument.nextExpression();
-            left = left - 1;
+            i = i + 1;
         }
         return call.result(Form.of("(int32_t)$1($2)").with(name).with(call.passed()).text(), Type.called("int"));
     }
@@ -47,7 +45,7 @@ class PlatformCall extends Expression {
     // The function's name, which is the first argument.
     private functionName(): Text {
         let name = Text.create();
-        if (this.arguments.count() > 0) { name = this.arguments.firstExpression().onlyString(); }
+        if (this.arguments.count() > 0) { name = this.arguments.at(0).onlyString(); }
         let word = Lexer.of(name.slice(1, name.length() - 1), this.place().file());
         if (!word.isWord()) {
             this.place().stop(Text.of("platform needs the function's name as its first argument, for example platform(\"close\", file)"));

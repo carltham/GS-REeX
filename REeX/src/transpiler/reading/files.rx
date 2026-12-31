@@ -2,115 +2,50 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import "REeXPlus/file"
 import "REeXPlus/text"
-import "transpiler/common/form"
+import "transpiler/checking/importCheck"
 import "transpiler/common/path"
 import "transpiler/common/place"
 import "transpiler/reading/declarationParser"
+import "transpiler/reading/importFolders"
 import "transpiler/reading/reader"
 import "transpiler/reading/sourceFile"
-import "transpiler/reading/token"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
 
 class Files {
-    private folders: Names;   // those to import from: a name, and the path as its code
+    private folders: ImportFolders;
     private program: Program;
-    private first: SourceFile;
-    private last: SourceFile;
-    private count: int;
+    private sources: List<SourceFile>;
 
     factory read(first: Text, folders: Names) {
-        this.folders = folders;
+        this.folders = ImportFolders.of(folders);
         this.program = Program.of(Place.at(first, 1));
+        this.sources = List<SourceFile>.create();
         this.include(first);
-        this.checkNames();
+        ImportCheck.of(this).check();
     }
 
     program(): Program { return this.program; }
-    firstFile(): SourceFile { return this.first; }
-    count(): int { return this.count; }
+    firstFile(): SourceFile { return this.sources.at(0); }
+    sources(): List<SourceFile> { return this.sources; }
 
     // Reads a file, if it is not read already, and gives the name it has in messages.
     private include(name: Text): Text {
         let real = Path.of(name).real().text();
-        let file = this.first;
-        let left = this.count;
-        while (left > 0) {
+        for (file of this.sources) {
             if (file.realPath().equals(real)) { return file.name(); }
-            file = file.nextFile();
-            left = left - 1;
         }
-        file = SourceFile.read(name);
-        if (this.count == 0) { this.first = file; } else { this.last.setNextFile(file); }
-        this.last = file;
-        this.count = this.count + 1;
+        let file = SourceFile.read(name);
+        this.sources.add(file);
+        file.setPlace(this.folders.placeOf(file, this.firstFile()));
 
-        let parser = DeclarationParser.of(Reader.from(file.firstToken()));
-        let imports = parser.imports();
-        let wanted = imports.firstNamed();
-        left = imports.count();
-        while (left > 0) {
-            file.imported().addNamed(Named.of(wanted.place(), this.include(this.pathOf(wanted))));
-            wanted = wanted.nextNamed();
-            left = left - 1;
+        let parser = DeclarationParser.of(Reader.from(file.tokens()));
+        for (wanted of parser.imports().all()) {
+            file.imported().addNamed(Named.of(wanted.place(), this.include(this.folders.pathOf(wanted))));
         }
         parser.declareIn(this.program);
         return name;
-    }
-
-    // The path of a file that is imported.
-    private pathOf(wanted: Named): Text {
-        let name = wanted.name();
-        if (name.endsWith(".rx")) { wanted.place().stop(Text.of("an import is written without .rx")); }
-        let slash = 0;
-        while (slash < name.length() && name.at(slash) != 47) { slash = slash + 1; }
-        let path = Path.of(wanted.place().file()).folder().to(name);
-        let folder = this.folders.firstNamed();
-        let left = this.folders.count();
-        while (left > 0 && slash + 1 < name.length()) {
-            if (folder.name().equals(name.slice(0, slash))) {
-                path = Path.of(folder.code()).to(name.slice(slash + 1, name.length()));
-            }
-            folder = folder.nextNamed();
-            left = left - 1;
-        }
-        path = Path.of(Form.of("$1.rx").with(path.text()).text()).clean();
-        if (!File.at(path.text()).exists()) {
-            wanted.place().stop(Form.of("there is no file $1").with(path.text()).text());
-        }
-        return path.text();
-    }
-
-    // Checks that each file imports what it uses.
-    private checkNames(): void {
-        let file = this.first;
-        let left = this.count;
-        while (left > 0) {
-            let token = file.firstToken();
-            let afterDot = false;
-            while (!token.is("eof")) {
-                if (token.is("id") && !afterDot) { this.checkName(token, file); }
-                afterDot = token.isSign(".");
-                token = token.nextToken();
-            }
-            file = file.nextFile();
-            left = left - 1;
-        }
-    }
-
-    private checkName(token: Token, file: SourceFile): void {
-        if (!this.program.has(token.text())) { return; }
-        let declared = this.program.lastDeclared(token.text());
-        let home = declared.place().file();
-        if (home.equals(file.name())) { return; }
-        if (declared.isHidden()) {
-            token.place().stop(Form.of("'$1' is private in $2").with(token.text()).with(home).text());
-        }
-        if (!file.imported().has(home)) {
-            token.place().stop(Form.of("'$1' is in $2, which is not imported").with(token.text()).with(home).text());
-        }
     }
 }
