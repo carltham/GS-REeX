@@ -7,6 +7,7 @@ import "REeXPlus/text"
 import "transpiler/common/place"
 import "transpiler/common/words"
 import "transpiler/reading/reader"
+import "transpiler/reading/statementParser"
 import "transpiler/reading/token"
 import "transpiler/tree/expressions/calls/listFactoryCall"
 import "transpiler/tree/expressions/calls/methodCall"
@@ -15,6 +16,7 @@ import "transpiler/tree/expressions/calls/printCall"
 import "transpiler/tree/expressions/calls/superCall"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/expressions/field"
+import "transpiler/tree/expressions/lambda"
 import "transpiler/tree/expressions/literal"
 import "transpiler/tree/expressions/name"
 import "transpiler/tree/expressions/operators/arithmetic"
@@ -112,9 +114,16 @@ class ExpressionParser {
         if (Words.of("true false").has(token.text())) { return Literal.of(place, token.text(), "bool"); }
         if (token.isSign("this")) { return This.at(place); }
         if (!token.isSign("(")) { place.stop(Form.of("unexpected '$1'").with(token.text()).text()); }
+        if (this.reader.accept(")")) { return this.lambda(place); }
         let inner = this.expression();
         this.reader.expect(")");
         return inner;
+    }
+
+    // What comes after () in a lambda, as () => { }.
+    private lambda(place: Place): Expression {
+        this.reader.expect("=>");
+        return Lambda.of(place, StatementParser.of(this.reader).block());
     }
 
     // A call of a list's factory, as List<Door>.create().
@@ -125,12 +134,11 @@ class ExpressionParser {
         return ListFactoryCall.of(place, type, name, this.arguments());
     }
 
-    // A call without an object: one of the two that are built in.
+    // A call without an object: one of the two that are built in, or of a method of this.
     private call(place: Place, name: Text): Expression {
         if (name.is("print")) { return PrintCall.of(place, this.arguments()); }
-        if (!name.is("platform")) {
-            place.stop(Form.of("there is no function '$1': a method is called on an object, as in this.$1()").with(name).text());
-        }
-        return PlatformCall.of(place, this.arguments());
+        if (name.is("platform")) { return PlatformCall.of(place, this.arguments()); }
+        let call = this.reader.place();
+        return MethodCall.of(call, This.at(place), name, this.arguments());
     }
 }

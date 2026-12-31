@@ -8,12 +8,11 @@
 #include "REeXPlus/path.c"
 #include "checking/programCheck.c"
 #include "checking/classCheck.c"
-#include "tree/classDeclaration.c"
-#include "common/place.c"
-#include "common/failure.c"
-#include "tree/declaration.c"
+#include "checking/methodCheck.c"
 #include "tree/method.c"
 #include "common/codeList.c"
+#include "common/place.c"
+#include "common/failure.c"
 #include "tree/parameters.c"
 #include "tree/program.c"
 #include "tree/builtIn/builtInBytes.c"
@@ -44,19 +43,28 @@
 #include "writing/selectors.c"
 #include "tree/names.c"
 #include "tree/expressions/calls/methodCall.c"
+#include "tree/declaration.c"
 #include "tree/expressions/calls/bytesCall.c"
 #include "writing/call.c"
 #include "tree/expressions/calls/bytesFactoryCall.c"
 #include "tree/expressions/calls/factoryCall.c"
 #include "tree/expressions/calls/listCall.c"
 #include "tree/builtIn/builtInList.c"
+#include "tree/expressions/calls/methodChoice.c"
+#include "tree/expressions/translated.c"
 #include "tree/expressions/calls/privateCall.c"
 #include "tree/expressions/calls/publicCall.c"
 #include "tree/expressions/calls/platformCall.c"
 #include "reading/lexer.c"
 #include "tree/expressions/calls/printCall.c"
 #include "tree/expressions/calls/superCall.c"
+#include "tree/classDeclaration.c"
+#include "tree/fields.c"
 #include "tree/expressions/field.c"
+#include "tree/expressions/lambda.c"
+#include "writing/lambdaWriter.c"
+#include "tree/lambdaMethod.c"
+#include "writing/lambdaVariables.c"
 #include "tree/expressions/literal.c"
 #include "tree/expressions/name.c"
 #include "tree/expressions/operators/arithmetic.c"
@@ -76,14 +84,12 @@
 #include "tree/statements/return.c"
 #include "tree/statements/while.c"
 #include "tree/factory.c"
-#include "tree/fields.c"
 #include "checking/fileCheck.c"
 #include "reading/sourceFile.c"
 #include "checking/importCheck.c"
 #include "reading/files.c"
 #include "reading/importFolders.c"
 #include "reading/importFolder.c"
-#include "checking/signatureCheck.c"
 #include "gcc.c"
 #include "REeXPlus/command.c"
 #include "options.c"
@@ -94,7 +100,7 @@
 #include "writing/makerWriter.c"
 #include "writing/partsWriter.c"
 
-static const reex_fn reexv_Main[221] = {  };
+static const reex_fn reexv_Main[245] = {  };
 static const reex_class reexc_Main = { "Main", NULL, sizeof(reexs_Main), NULL, reexv_Main };
 static reex_obj *reexn_Main_create(void) { reex_obj *o = reex_new(&reexc_Main, "Main.create"); reexi_Main_create(o); return o; }
 
@@ -102,25 +108,25 @@ static void reexi_Main_create(reex_obj *self) {
     // let options = Options.read(Arguments.read());
     reex_obj *v1_options = ({ reex_obj *_t2 = ({ reex_obj * _t1 = reexn_Arguments_read(); _t1; }); reex_obj * _t3 = reexn_Options_read(_t2); reex_release(_t2); _t3; });
     // let files = Files.read(options.programFile(), options.folders());
-    reex_obj *v2_files = ({ reex_obj *_t6 = ({ reex_obj *_t4 = reex_retain(v1_options); reex_obj * _t5 = ((reex_obj * (*)(reex_obj *))reex_check(_t4, "main.rx:31 Options.programFile")->cls->vt[157])(_t4); reex_release(_t4); _t5; }); reex_obj *_t9 = ({ reex_obj *_t7 = reex_retain(v1_options); reex_obj * _t8 = ((reex_obj * (*)(reex_obj *))reex_check(_t7, "main.rx:31 Options.folders")->cls->vt[72])(_t7); reex_release(_t7); _t8; }); reex_obj * _t10 = reexn_Files_read(_t6, _t9); reex_release(_t6); reex_release(_t9); _t10; });
+    reex_obj *v2_files = ({ reex_obj *_t6 = ({ reex_obj *_t4 = reex_retain(v1_options); reex_obj * _t5 = ((reex_obj * (*)(reex_obj *))reex_check(_t4, "main.rx:31 Options.programFile")->cls->vt[176])(_t4); reex_release(_t4); _t5; }); reex_obj *_t9 = ({ reex_obj *_t7 = reex_retain(v1_options); reex_obj * _t8 = ((reex_obj * (*)(reex_obj *))reex_check(_t7, "main.rx:31 Options.folders")->cls->vt[83])(_t7); reex_release(_t7); _t8; }); reex_obj * _t10 = reexn_Files_read(_t6, _t9); reex_release(_t6); reex_release(_t9); _t10; });
     // ProgramCheck.of(files).check();
-    ({ reex_obj *_t13 = ({ reex_obj *_t11 = reex_retain(v2_files); reex_obj * _t12 = reexn_ProgramCheck_of(_t11); reex_release(_t11); _t12; }); ((void (*)(reex_obj *))reex_check(_t13, "main.rx:32 ProgramCheck.check")->cls->vt[29])(_t13); reex_release(_t13); });
+    ({ reex_obj *_t13 = ({ reex_obj *_t11 = reex_retain(v2_files); reex_obj * _t12 = reexn_ProgramCheck_of(_t11); reex_release(_t11); _t12; }); ((void (*)(reex_obj *))reex_check(_t13, "main.rx:32 ProgramCheck.check")->cls->vt[32])(_t13); reex_release(_t13); });
     // if (options.parts().length() > 0) {
-    if ((({ reex_obj *_t16 = ({ reex_obj *_t14 = reex_retain(v1_options); reex_obj * _t15 = ((reex_obj * (*)(reex_obj *))reex_check(_t14, "main.rx:33 Options.parts")->cls->vt[148])(_t14); reex_release(_t14); _t15; }); int32_t _t17 = ((int32_t (*)(reex_obj *))reex_check(_t16, "main.rx:33 Text.length")->cls->vt[116])(_t16); reex_release(_t16); _t17; }) > 0)) {
+    if ((({ reex_obj *_t16 = ({ reex_obj *_t14 = reex_retain(v1_options); reex_obj * _t15 = ((reex_obj * (*)(reex_obj *))reex_check(_t14, "main.rx:33 Options.parts")->cls->vt[167])(_t14); reex_release(_t14); _t15; }); int32_t _t17 = ((int32_t (*)(reex_obj *))reex_check(_t16, "main.rx:33 Text.length")->cls->vt[131])(_t16); reex_release(_t16); _t17; }) > 0)) {
         // PartsWriter.of(files).writeParts(Path.of(options.parts()));
-        ({ reex_obj *_t20 = ({ reex_obj *_t18 = reex_retain(v2_files); reex_obj * _t19 = reexn_PartsWriter_of(_t18); reex_release(_t18); _t19; }); reex_obj *_t25 = ({ reex_obj *_t23 = ({ reex_obj *_t21 = reex_retain(v1_options); reex_obj * _t22 = ((reex_obj * (*)(reex_obj *))reex_check(_t21, "main.rx:34 Options.parts")->cls->vt[148])(_t21); reex_release(_t21); _t22; }); reex_obj * _t24 = reexn_Path_of(_t23); reex_release(_t23); _t24; }); ((void (*)(reex_obj *, reex_obj *))reex_check(_t20, "main.rx:34 PartsWriter.writeParts")->cls->vt[212])(_t20, _t25); reex_release(_t25); reex_release(_t20); });
+        ({ reex_obj *_t20 = ({ reex_obj *_t18 = reex_retain(v2_files); reex_obj * _t19 = reexn_PartsWriter_of(_t18); reex_release(_t18); _t19; }); reex_obj *_t25 = ({ reex_obj *_t23 = ({ reex_obj *_t21 = reex_retain(v1_options); reex_obj * _t22 = ((reex_obj * (*)(reex_obj *))reex_check(_t21, "main.rx:34 Options.parts")->cls->vt[167])(_t21); reex_release(_t21); _t22; }); reex_obj * _t24 = reexn_Path_of(_t23); reex_release(_t23); _t24; }); ((void (*)(reex_obj *, reex_obj *))reex_check(_t20, "main.rx:34 PartsWriter.writeParts")->cls->vt[235])(_t20, _t25); reex_release(_t25); reex_release(_t20); });
         // platform("reex_end", 0);
         ({ int32_t _t26 = (int32_t)reex_end((0)); _t26; });
     }
     // let code = Form.of("$1.c").with(options.output()).text();
-    reex_obj *v3_code = ({ reex_obj *_t33 = ({ reex_obj *_t28 = ({ reex_obj * _t27 = reexn_Form_of(("$1.c")); _t27; }); reex_obj *_t31 = ({ reex_obj *_t29 = reex_retain(v1_options); reex_obj * _t30 = ((reex_obj * (*)(reex_obj *))reex_check(_t29, "main.rx:37 Options.output")->cls->vt[140])(_t29); reex_release(_t29); _t30; }); reex_obj * _t32 = ((reex_obj * (*)(reex_obj *, reex_obj *))reex_check(_t28, "main.rx:37 Form.with")->cls->vt[201])(_t28, _t31); reex_release(_t31); reex_release(_t28); _t32; }); reex_obj * _t34 = ((reex_obj * (*)(reex_obj *))reex_check(_t33, "main.rx:37 Form.text")->cls->vt[189])(_t33); reex_release(_t33); _t34; });
+    reex_obj *v3_code = ({ reex_obj *_t33 = ({ reex_obj *_t28 = ({ reex_obj * _t27 = reexn_Form_of(("$1.c")); _t27; }); reex_obj *_t31 = ({ reex_obj *_t29 = reex_retain(v1_options); reex_obj * _t30 = ((reex_obj * (*)(reex_obj *))reex_check(_t29, "main.rx:37 Options.output")->cls->vt[159])(_t29); reex_release(_t29); _t30; }); reex_obj * _t32 = ((reex_obj * (*)(reex_obj *, reex_obj *))reex_check(_t28, "main.rx:37 Form.with")->cls->vt[225])(_t28, _t31); reex_release(_t31); reex_release(_t28); _t32; }); reex_obj * _t34 = ((reex_obj * (*)(reex_obj *))reex_check(_t33, "main.rx:37 Form.text")->cls->vt[210])(_t33); reex_release(_t33); _t34; });
     // CodeFile.at(Path.of(code)).save(OneFileWriter.of(files).whole());
-    ({ reex_obj *_t39 = ({ reex_obj *_t37 = ({ reex_obj *_t35 = reex_retain(v3_code); reex_obj * _t36 = reexn_Path_of(_t35); reex_release(_t35); _t36; }); reex_obj * _t38 = reexn_CodeFile_at(_t37); reex_release(_t37); _t38; }); reex_obj *_t44 = ({ reex_obj *_t42 = ({ reex_obj *_t40 = reex_retain(v2_files); reex_obj * _t41 = reexn_OneFileWriter_of(_t40); reex_release(_t40); _t41; }); reex_obj * _t43 = ((reex_obj * (*)(reex_obj *))reex_check(_t42, "main.rx:38 OneFileWriter.whole")->cls->vt[200])(_t42); reex_release(_t42); _t43; }); ((void (*)(reex_obj *, reex_obj *))reex_check(_t39, "main.rx:38 CodeFile.save")->cls->vt[168])(_t39, _t44); reex_release(_t44); reex_release(_t39); });
+    ({ reex_obj *_t39 = ({ reex_obj *_t37 = ({ reex_obj *_t35 = reex_retain(v3_code); reex_obj * _t36 = reexn_Path_of(_t35); reex_release(_t35); _t36; }); reex_obj * _t38 = reexn_CodeFile_at(_t37); reex_release(_t37); _t38; }); reex_obj *_t44 = ({ reex_obj *_t42 = ({ reex_obj *_t40 = reex_retain(v2_files); reex_obj * _t41 = reexn_OneFileWriter_of(_t40); reex_release(_t40); _t41; }); reex_obj * _t43 = ((reex_obj * (*)(reex_obj *))reex_check(_t42, "main.rx:38 OneFileWriter.whole")->cls->vt[223])(_t42); reex_release(_t42); _t43; }); ((void (*)(reex_obj *, reex_obj *))reex_check(_t39, "main.rx:38 CodeFile.save")->cls->vt[189])(_t39, _t44); reex_release(_t44); reex_release(_t39); });
     // let status = 0;
     int32_t v4_status = 0;
     // if (!options.isOnlyC()) { status = Gcc.of(code, options.output()).build(); }
-    if ((!({ reex_obj *_t45 = reex_retain(v1_options); bool _t46 = ((bool (*)(reex_obj *))reex_check(_t45, "main.rx:40 Options.isOnlyC")->cls->vt[104])(_t45); reex_release(_t45); _t46; }))) {
-        v4_status = ({ reex_obj *_t52 = ({ reex_obj *_t47 = reex_retain(v3_code); reex_obj *_t50 = ({ reex_obj *_t48 = reex_retain(v1_options); reex_obj * _t49 = ((reex_obj * (*)(reex_obj *))reex_check(_t48, "main.rx:40 Options.output")->cls->vt[140])(_t48); reex_release(_t48); _t49; }); reex_obj * _t51 = reexn_Gcc_of(_t47, _t50); reex_release(_t47); reex_release(_t50); _t51; }); int32_t _t53 = ((int32_t (*)(reex_obj *))reex_check(_t52, "main.rx:40 Gcc.build")->cls->vt[25])(_t52); reex_release(_t52); _t53; });
+    if ((!({ reex_obj *_t45 = reex_retain(v1_options); bool _t46 = ((bool (*)(reex_obj *))reex_check(_t45, "main.rx:40 Options.isOnlyC")->cls->vt[117])(_t45); reex_release(_t45); _t46; }))) {
+        v4_status = ({ reex_obj *_t52 = ({ reex_obj *_t47 = reex_retain(v3_code); reex_obj *_t50 = ({ reex_obj *_t48 = reex_retain(v1_options); reex_obj * _t49 = ((reex_obj * (*)(reex_obj *))reex_check(_t48, "main.rx:40 Options.output")->cls->vt[159])(_t48); reex_release(_t48); _t49; }); reex_obj * _t51 = reexn_Gcc_of(_t47, _t50); reex_release(_t47); reex_release(_t50); _t51; }); int32_t _t53 = ((int32_t (*)(reex_obj *))reex_check(_t52, "main.rx:40 Gcc.build")->cls->vt[27])(_t52); reex_release(_t52); _t53; });
     }
     // platform("reex_end", status);
     ({ int32_t _t54 = (int32_t)reex_end((v4_status)); _t54; });

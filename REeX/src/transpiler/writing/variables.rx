@@ -20,6 +20,8 @@ class Variables {
     enterBlock(): void { this.scope = Scope.within(this.scope); }
     leaveBlock(): void { this.scope = this.scope.outer(); }
 
+    hasNamed(name: Text): bool { return this.scope.scopeOf(name).has(name); }
+
     // Stops if there is none with the name.
     find(name: Text, place: Place): Variable {
         let scope = this.scope.scopeOf(name);
@@ -36,7 +38,7 @@ class Variables {
 
     // Adds a variable, and gives its name in C.
     declareNamed(place: Place, name: Text, type: Type): Text {
-        if (this.scope.scopeOf(name).has(name)) {
+        if (this.hasNamed(name)) {
             place.stop(Form.of("'$1' is already declared").with(name).text());
         }
         this.declared = this.declared + 1;

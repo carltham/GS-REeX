@@ -7,7 +7,7 @@ import "REeXPlus/text"
 import "transpiler/checking/classCheck"
 import "transpiler/checking/fileCheck"
 import "transpiler/checking/importCheck"
-import "transpiler/checking/signatureCheck"
+import "transpiler/checking/methodCheck"
 import "transpiler/common/words"
 import "transpiler/reading/files"
 import "transpiler/tree/program"
@@ -29,11 +29,25 @@ class ProgramCheck {
         for (one of this.program.classes()) {
             ClassCheck.of(one, this.program).check();
         }
-        SignatureCheck.of(this.program).check();
+        this.checkMethods(true);
+        this.checkMethods(false);
         for (one of this.program.classes()) {
             ClassCheck.of(one, this.program).checkInterfaces();
+            ClassCheck.of(one, this.program).checkReplaced();
         }
         this.checkStart();
+    }
+
+    // The interfaces are checked before the classes.
+    private checkMethods(interfaces: bool): void {
+        for (one of this.program.declarations()) {
+            if (one.isInterface() == interfaces) {
+                for (method of one.methods()) {
+                    method.checkTypes(this.program, method.place());
+                    MethodCheck.of(method).checkAlone(one.methods());
+                }
+            }
+        }
     }
 
     // A program starts with the first object that is created: Main.create().

@@ -25,7 +25,7 @@ class Return extends Statement {
         if (body.inMethod().isFactory()) { this.place().stop(Text.of("a factory has no return; it fills in 'this'")); }
         if (this.hasValue) {
             if (type.is("void")) { this.place().stop(Text.of("this returns nothing")); }
-            let value = this.value.translate(body);
+            let value = this.value.translateAs(type, body);
             body.program().typeRules().need(value.type(), type, this.place(), Text.of("return"));
             let result = body.locals().temporary();
             body.locals().define(result, value, type);

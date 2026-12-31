@@ -1,0 +1,85 @@
+// Writes a lambda in C: a class of its own, with the object that the lambda is written in and the
+// variables outside that it reads as its fields.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/lambdaMethod"
+import "transpiler/tree/method"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/lambdaVariables"
+import "transpiler/writing/value"
+import "transpiler/writing/variable"
+
+class LambdaWriter {
+    private place: Place;
+    private block: Block;
+    private outer: Body;
+    private name: Text;
+    private variables: LambdaVariables;
+
+    factory of(place: Place, block: Block, outer: Body) {
+        this.place = place;
+        this.block = block;
+        this.outer = outer;
+        this.name = Form.of("$1_l$2").with(outer.inMethod().nameInC()).withNumber(outer.nextLambda()).text();
+        this.variables = LambdaVariables.within(outer.locals().known(), this.name);
+    }
+
+    // Gives the code that creates its object, as an interface.
+    writtenAs(type: Type): Value {
+        let method = LambdaMethod.within(this.outer.inMethod(), this.place, this.name, this.block);
+        let written = Body.inside(this.outer, method, this.variables).translated();
+        this.writeStructure();
+        this.outer.fileOutput().putAll(written);
+        this.writeDescription(this.outer.program().declared(type.text()).methods().at(0));
+        return Value.of(this.creation(), type, true);
+    }
+
+    private isObject(variable: Variable): bool { return this.outer.program().typeRules().isObject(variable.type()); }
+
+    private writeStructure(): void {
+        let fields = Text.create();
+        for (variable of this.variables.readOutside()) {
+            fields.addText(variable.type().declares(Form.of("f_$1; ").with(variable.name()).text()));
+        }
+        this.outer.fileOutput().putLine(Form.of("typedef struct reexs_$1 { reex_obj hdr; reex_obj *f_this; $2} reexs_$1;")
+            .with(this.name).with(fields).text());
+    }
+
+    // What releases the fields, the method table and the description.
+    private writeDescription(method: Method): void {
+        let releases = Text.of("reex_release(");
+        releases.addText(this.fieldOf("this"));
+        releases.addLiteral("); ");
+        for (variable of this.variables.readOutside()) {
+            if (this.isObject(variable)) { releases.addText(Form.of("reex_release($1); ").with(variable.code()).text()); }
+        }
+        this.outer.fileOutput().putLine(Form.of("static void reexd_$1(reex_obj *me) { $2}").with(this.name).with(releases).text());
+        this.outer.fileOutput().putLine(Form.of("static const reex_fn reexv_$1[] = { [$2] = (reex_fn)$3 };")
+            .with(this.name).withNumber(this.outer.selectors().numberOf(method.key())).with(this.name).text());
+        this.outer.fileOutput().putLine(Form.of("static const reex_class reexc_$1 = { \"lambda in $2\", NULL, sizeof(reexs_$1), reexd_$1, reexv_$1 };\n")
+            .with(this.name).with(this.outer.inMethod().owner()).text());
+    }
+
+    private fieldOf(name: string): Text { return Form.of("((reexs_$1 *)me)->f_$2").with(this.name).with(Text.of(name)).text(); }
+
+    private creation(): Text {
+        let created = this.outer.locals().temporary();
+        let where = this.place.quotedInC(Text.of("lambda"));
+        let code = Form.of("({ reexs_$1 *$2 = (reexs_$1 *)reex_new(&reexc_$1, $3); $2->f_this = reex_retain(self); ")
+            .with(this.name).with(created).with(where).text();
+        for (variable of this.variables.readOutside()) {
+            let there = this.outer.locals().variable(variable.name(), this.place);
+            let value = there.code();
+            if (this.isObject(variable)) { value = there.kept(); }
+            code.addText(Form.of("$1->f_$2 = $3; ").with(created).with(variable.name()).with(value).text());
+        }
+        code.addText(Form.of("(reex_obj *)$1; })").with(created).text());
+        return code;
+    }
+}

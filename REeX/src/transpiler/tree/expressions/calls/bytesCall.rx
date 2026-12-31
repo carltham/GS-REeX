@@ -24,15 +24,15 @@ class BytesCall extends Expression {
 
     translate(body: Body): Value {
         let methods = body.program().builtIn().ofObject();
-        if (!methods.hasMethod(this.name)) {
+        if (!methods.has(this.name)) {
             this.place().stop(Form.of("'Bytes' has no method '$1'").with(this.name).text());
         }
         let call = Call.from(body);
         let holder = call.hold(this.object.translate(body));
         call.addName(holder);
-        call.pass(this.arguments, methods.method(this.name).parameters(), this.place(), Form.of("method '$1'").with(this.name).text());
+        call.pass(this.arguments, methods.named(this.name).parameters(), this.place(), Form.of("method '$1'").with(this.name).text());
         call.release(holder);
         call.addName(this.place().quotedInC(Form.of("Bytes.$1").with(this.name).text()));
-        return call.result(Form.of("reex_bytes_$1($2)").with(this.name).with(call.passed()).text(), methods.method(this.name).type());
+        return call.result(Form.of("reex_bytes_$1($2)").with(this.name).with(call.passed()).text(), methods.named(this.name).type());
     }
 }

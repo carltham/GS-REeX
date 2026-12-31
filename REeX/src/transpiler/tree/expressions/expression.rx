@@ -4,6 +4,7 @@
 
 import "REeXPlus/text"
 import "transpiler/common/place"
+import "transpiler/tree/type"
 import "transpiler/writing/body"
 import "transpiler/writing/value"
 
@@ -17,6 +18,12 @@ class Expression {
     // Its code in C and its type; stops if a type in it is wrong.
     translate(body: Body): Value { return Value.plain(Text.create(), "void"); }
 
+    // The same, where a type is expected. Only a lambda needs to know which.
+    translateAs(type: Type, body: Body): Value { return this.translate(body); }
+
+    // Whether it can be used as a type.
+    canBe(type: Type, body: Body): bool { return body.program().typeRules().fits(this.translate(body).type(), type); }
+
     // The name, if it is nothing but a name; otherwise empty.
     onlyName(): Text { return Text.create(); }
 
@@ -24,6 +31,7 @@ class Expression {
     onlyString(): Text { return Text.create(); }
 
     isThis(): bool { return false; }
+    isLambda(): bool { return false; }
 
     // What it is as the target of an assignment.
     target(body: Body, place: Place): Value {

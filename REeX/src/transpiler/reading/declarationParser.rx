@@ -89,7 +89,7 @@ class DeclarationParser {
             let name = this.reader.takeName("name");
             let parameters = this.parameters();
             this.reader.expect(":");
-            found.methods().add(Method.declared(start, name, parameters, this.reader.takeType()));
+            found.addMethod(Method.declared(start, name, parameters, this.reader.takeType()));
             this.reader.expect(";");
         }
         return found;
@@ -126,7 +126,7 @@ class DeclarationParser {
                 let type = this.reader.takeType();
                 let method = Method.of(start, owner.name(), name, parameters, type, this.statements.block());
                 if (hidden) { method.hide(); }
-                owner.methods().add(method);
+                owner.addMethod(method);
             } else {
                 this.reader.expect(":");
                 owner.fields().addField(TypedName.typed(start, name, this.reader.takeType()));

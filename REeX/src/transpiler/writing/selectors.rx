@@ -1,4 +1,4 @@
-// The names of all methods, in alphabetical order. The number of each is its place in the method
+// The keys of all methods, in alphabetical order. The number of each is its place in the method
 // tables. A private method is not among them: it is called straight away.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -15,14 +15,14 @@ class Selectors {
         let found = Names.create();
         for (one of program.declarations()) {
             for (method of one.methods()) {
-                if (!method.isHidden() && !found.has(method.name())) { found.addNamed(Named.of(method.place(), method.name())); }
+                if (!method.isHidden() && !found.has(method.key())) { found.addNamed(Named.of(method.place(), method.key())); }
             }
         }
         this.sorted = this.inOrder(found);
     }
 
     names(): Names { return this.sorted; }
-    numberOf(name: Text): int { return this.sorted.indexOf(name); }
+    numberOf(key: Text): int { return this.sorted.indexOf(key); }
 
     // The names in alphabetical order.
     private inOrder(found: Names): Names {

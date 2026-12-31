@@ -6,7 +6,7 @@ How code in the REeX family is written. They apply to every `.rx` file, the exam
 
 A program that breaks one of these is not built.
 
-- **No functions.** There are only methods in classes. Only `print` and `platform` are called without an object.
+- **No functions.** There are only methods in classes. A method called without an object, as `count()`, is one of `this`. Only `print` and `platform` are built in.
 - **Main.** A program starts with `class Main`, which has `factory create()` without parameters.
 - **Factories.** An object is created only through a factory.
 - **Private.** A private class is used only in its own file, and a private method only by its own class.
@@ -15,7 +15,8 @@ A program that breaks one of these is not built.
 - **What a file is for.** A file starts with a comment.
 - **Imports.** A file imports each file whose classes and interfaces it names, and no other. The import is written without `.rx`.
 - **What a list holds.** A `List<Door>` holds only doors. It holds objects, not numbers or other lists.
-- **One meaning for a name.** A method name has the same parameters and return type in the whole program. Factories and private methods are free of this.
+- **Methods with the same name.** They are told apart by the types of their parameters. A call has to fit one of them. A method that takes the place of another returns the same type.
+- **Lambdas.** `() => { }` is an object of an interface with one method, which takes nothing and returns nothing, such as `Runnable` in REeX+. It can read the variables outside it, but not change them.
 
 ## What is up to whoever writes
 

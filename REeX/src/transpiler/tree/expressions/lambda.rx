@@ -1,0 +1,38 @@
+// () => { }: a block to run later. It becomes an object of an interface with one method.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/lambdaWriter"
+import "transpiler/writing/value"
+
+class Lambda extends Expression {
+    private block: Block;
+
+    factory of(place: Place, block: Block) {
+        super.at(place);
+        this.block = block;
+    }
+
+    isLambda(): bool { return true; }
+
+    translate(body: Body): Value {
+        this.place().stop(Text.of("a lambda needs to be given as an interface with one method"));
+        return super.translate(body);
+    }
+
+    canBe(type: Type, body: Body): bool { return body.program().typeRules().fitsLambda(type); }
+
+    translateAs(type: Type, body: Body): Value {
+        if (!this.canBe(type, body)) {
+            this.place().stop(Form.of("a lambda cannot be a $1: it can be an interface with one method, which takes nothing and returns nothing").with(type.text()).text());
+        }
+        return LambdaWriter.of(this.place(), this.block, body).writtenAs(type);
+    }
+}

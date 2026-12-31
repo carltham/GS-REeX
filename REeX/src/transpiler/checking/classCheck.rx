@@ -4,6 +4,7 @@
 
 import "REeXPlus/form"
 import "REeXPlus/text"
+import "transpiler/checking/methodCheck"
 import "transpiler/tree/classDeclaration"
 import "transpiler/tree/method"
 import "transpiler/tree/program"
@@ -57,7 +58,7 @@ class ClassCheck {
     // Stops if a private method has the name of one that others may call on what the class builds on.
     private checkHidden(): void {
         for (method of this.one.methods()) {
-            if (method.isHidden() && this.one.isExtended() && this.one.parent().hasMethod(method.name())) {
+            if (method.isHidden() && this.one.isExtended() && this.one.parent().hasMethod(method.key())) {
                 method.place().stop(Form.of("method '$1' cannot be private: '$2' has it for others").with(method.name()).with(this.one.parent().name()).text());
             }
         }
@@ -69,15 +70,25 @@ class ClassCheck {
         }
     }
 
+    // Stops if a method does not return the same as the one it takes the place of in the class above.
+    checkReplaced(): void {
+        if (!this.one.isExtended()) { return; }
+        let above = this.one.parent();
+        for (method of this.one.methods()) {
+            if (above.hasMethod(method.key())) { MethodCheck.of(method).checkReplaces(above.method(method.key()), above.name()); }
+        }
+    }
+
     // Stops if the class lacks a method of an interface that it implements.
     checkInterfaces(): void {
         for (wanted of this.one.interfaces().all()) {
             let methods = this.program.declared(wanted.name()).methods();
             for (method of methods) {
-                if (!this.one.hasMethod(method.name())) {
+                if (!this.one.hasMethod(method.key())) {
                     this.one.place().stop(Form.of("class '$1' implements '$2' but has no method '$3'")
-                        .with(this.one.name()).with(wanted.name()).with(method.name()).text());
+                        .with(this.one.name()).with(wanted.name()).with(method.key()).text());
                 }
+                MethodCheck.of(this.one.method(method.key())).checkReplaces(method, wanted.name());
             }
         }
     }

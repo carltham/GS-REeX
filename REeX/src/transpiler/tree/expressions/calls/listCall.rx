@@ -26,10 +26,10 @@ class ListCall {
 
     translate(body: Body): Value {
         let methods = BuiltInList.of(this.list.type().element(), this.place);
-        if (!methods.hasMethod(this.name)) {
+        if (!methods.has(this.name)) {
             this.place.stop(Form.of("'$1' has no method '$2'").with(this.list.type().text()).with(this.name).text());
         }
-        let method = methods.method(this.name);
+        let method = methods.named(this.name);
         let call = Call.from(body);
         let holder = call.hold(this.list);
         call.addName(holder);

@@ -1,0 +1,25 @@
+// The method that a lambda becomes. In it, this is the object that the lambda is written in: the
+// lambda's own object, which holds it, is called me in C.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/method"
+import "transpiler/tree/parameters"
+import "transpiler/tree/statements/block"
+import "transpiler/tree/type"
+
+class LambdaMethod extends Method {
+    private nameInC: Text;
+
+    factory within(outer: Method, place: Place, nameInC: Text, block: Block) {
+        super.of(place, outer.owner(), Text.of("lambda"), Parameters.create(), Type.called("void"), block);
+        this.nameInC = nameInC;
+    }
+
+    nameInC(): Text { return this.nameInC; }
+    parametersInC(): Text { return Text.of("reex_obj *me"); }
+    openingInC(): Text { return Form.of("reex_obj *self = ((reexs_$1 *)me)->f_this; (void)self;").with(this.nameInC).text(); }
+}

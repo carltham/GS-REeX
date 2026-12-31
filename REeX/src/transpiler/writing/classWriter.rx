@@ -92,7 +92,7 @@ class ClassWriter {
     }
     private writeFunctions(methods: List<Method>): void {
         for (method of methods) {
-            Body.of(method, this.program, this.selectors, this.output).writeFunction();
+            this.output.putAll(Body.of(method, this.program, this.selectors, this.output).translated());
         }
     }
 }

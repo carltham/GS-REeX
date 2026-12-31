@@ -1,0 +1,77 @@
+// Which method a call is of, among those with its name: the one that takes what it is given. Its
+// arguments are translated once, however many methods there are.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/expressions/translated"
+import "transpiler/tree/method"
+import "transpiler/writing/body"
+
+class MethodChoice {
+    private methods: List<Method>;
+    private arguments: List<Expression>;
+    private place: Place;
+    private body: Body;
+
+    factory among(methods: List<Method>, arguments: List<Expression>, place: Place, body: Body) {
+        this.methods = methods;
+        this.arguments = arguments;
+        this.place = place;
+        this.body = body;
+        if (methods.count() > 1) { this.translateArguments(); }
+    }
+
+    arguments(): List<Expression> { return this.arguments; }
+
+    // The one that takes the types as they are; otherwise the only one that can take them.
+    chosen(): Method {
+        if (this.methods.count() == 1) { return this.methods.at(0); }
+        let types = this.types();
+        let possible = List<Method>.create();
+        for (method of this.methods) {
+            if (method.parameters().types().equals(types)) { return method; }
+            if (this.isPossible(method)) { possible.add(method); }
+        }
+        if (possible.count() != 1) {
+            let form = "no method '$1' takes ($2)";
+            if (possible.count() > 1) { form = "more than one method '$1' can take ($2)"; }
+            this.place.stop(Form.of(form).with(this.methods.at(0).name()).with(types).text());
+        }
+        return possible.at(0);
+    }
+
+    // A lambda has no type until the method is known, and is translated then.
+    private translateArguments(): void {
+        let found = List<Expression>.create();
+        for (argument of this.arguments) {
+            if (argument.isLambda()) { found.add(argument); }
+            else { found.add(Translated.of(argument.place(), argument.translate(this.body))); }
+        }
+        this.arguments = found;
+    }
+
+    // The types of the arguments, as a method's are written.
+    private types(): Text {
+        let all = CodeList.create();
+        for (argument of this.arguments) {
+            if (argument.isLambda()) { all.addCode(Text.of("lambda")); }
+            else { all.addCode(argument.translate(this.body).type().text()); }
+        }
+        return all.text();
+    }
+
+    private isPossible(method: Method): bool {
+        if (method.parameters().count() != this.arguments.count()) { return false; }
+        let i = 0;
+        for (parameter of method.parameters().listed()) {
+            if (!this.arguments.at(i).canBe(parameter.type(), this.body)) { return false; }
+            i = i + 1;
+        }
+        return true;
+    }
+}

@@ -92,7 +92,7 @@ class Lexer {
     private takeSign(): void {
         let end = 0 - 1;
         if (Words.of("- + * / % < > = ! ( ) { } . , ; :").has(this.part(1))) { end = this.at + 1; }
-        if (Words.of("== != <= >= && ||").has(this.part(2))) { end = this.at + 2; }
+        if (Words.of("== != <= >= => && ||").has(this.part(2))) { end = this.at + 2; }
         this.make("op", end);
     }
 

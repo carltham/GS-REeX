@@ -1,0 +1,19 @@
+// An expression that is already translated.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class Translated extends Expression {
+    private value: Value;
+
+    factory of(place: Place, value: Value) {
+        super.at(place);
+        this.value = value;
+    }
+
+    translate(body: Body): Value { return this.value; }
+}

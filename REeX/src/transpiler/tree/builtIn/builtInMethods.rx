@@ -22,6 +22,6 @@ class BuiltInMethods {
         this.declaration = program.declared(Text.of("BuiltIn"));
     }
 
-    hasMethod(name: Text): bool { return this.declaration.hasMethod(name); }
-    method(name: Text): Method { return this.declaration.method(name); }
+    has(name: Text): bool { return this.declaration.hasOwn(name); }
+    named(name: Text): Method { return this.declaration.own(name); }
 }

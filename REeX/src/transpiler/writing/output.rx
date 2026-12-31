@@ -17,7 +17,20 @@ class Output {
         this.commented = true;
     }
 
+    factory from(source: SourceLines) {
+        this.lines = Text.create();
+        this.source = source;
+        this.commented = true;
+    }
+
     text(): Text { return this.lines; }
+
+    // An empty one, for code from the same file that is to be put here afterwards.
+    another(): Output {
+        if (this.commented) { return Output.from(this.source); }
+        return Output.create();
+    }
+    putAll(other: Output): void { this.lines.addText(other.text()); }
 
     putLine(line: Text): void {
         this.lines.addText(line);

@@ -9,6 +9,7 @@ import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/statement"
 import "transpiler/tree/type"
 import "transpiler/writing/body"
+import "transpiler/writing/value"
 
 class Let extends Statement {
     private name: Text;
@@ -30,14 +31,19 @@ class Let extends Statement {
     }
 
     writeTo(body: Body): void {
-        let value = this.value.translate(body);
+        let value = this.translated(body);
         let type = value.type();
         if (type.is("void")) { this.place().stop(Text.of("a let needs a value")); }
         if (this.isTyped) {
-            body.program().typeRules().checkType(this.type, this.place());
             body.program().typeRules().need(type, this.type, this.place(), Form.of("let $1").with(this.name).text());
             type = this.type;
         }
         body.locals().declare(this.place(), this.name, value, type);
+    }
+
+    private translated(body: Body): Value {
+        if (!this.isTyped) { return this.value.translate(body); }
+        body.program().typeRules().checkType(this.type, this.place());
+        return this.value.translateAs(this.type, body);
     }
 }

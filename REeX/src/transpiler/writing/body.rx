@@ -11,40 +11,66 @@ import "transpiler/writing/codeLines"
 import "transpiler/writing/locals"
 import "transpiler/writing/output"
 import "transpiler/writing/selectors"
+import "transpiler/writing/variables"
 
 class Body {
     private method: Method;
     private program: Program;
     private selectors: Selectors;
-    private output: Output;
+    private output: Output;     // of the file
+    private written: Output;    // the function alone: the lambdas in it have to come before it
     private lines: CodeLines;
     private locals: Locals;
+    private lambdas: int;
 
     factory of(method: Method, program: Program, selectors: Selectors, output: Output) {
         this.method = method;
         this.program = program;
         this.selectors = selectors;
         this.output = output;
-        this.lines = CodeLines.to(output);
-        this.locals = Locals.within(this.lines, program.typeRules());
+        this.start(Variables.create());
+    }
+
+    // The function of a lambda in another.
+    factory inside(outer: Body, method: Method, variables: Variables) {
+        this.method = method;
+        this.program = outer.program();
+        this.selectors = outer.selectors();
+        this.output = outer.fileOutput();
+        this.start(variables);
+    }
+
+    private start(variables: Variables): void {
+        this.written = this.output.another();
+        this.lines = CodeLines.to(this.written);
+        this.locals = Locals.within(this.lines, this.program.typeRules(), variables);
     }
 
     inMethod(): Method { return this.method; }
     program(): Program { return this.program; }
     selectors(): Selectors { return this.selectors; }
+    fileOutput(): Output { return this.output; }
     lines(): CodeLines { return this.lines; }
     locals(): Locals { return this.locals; }
 
-    // Writes the whole function.
-    writeFunction(): void {
-        this.output.putLine(Form.of("$1 {").with(this.method.head()).text());
+    // The number of the next lambda in it, from 1.
+    nextLambda(): int {
+        this.lambdas = this.lambdas + 1;
+        return this.lambdas;
+    }
+
+    // Gives the whole function.
+    translated(): Output {
+        this.written.putLine(Form.of("$1 {").with(this.method.head()).text());
+        if (this.method.openingInC().length() > 0) { this.lines.emit(this.method.openingInC()); }
         this.locals.addParameters(this.method);
         this.method.block().writeTo(this);
         this.locals.releaseInnermost();
         if (!this.method.type().is("void")) {
             this.lines.emit(Form.of("reex_fatal(\"missing return\", \"$1\");").with(this.method.title()).text());
         }
-        this.output.putLine(Text.of("}\n"));
+        this.written.putLine(Text.of("}\n"));
+        return this.written;
     }
 
     // A block inside another, with variables of its own.

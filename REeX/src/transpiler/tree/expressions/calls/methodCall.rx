@@ -6,13 +6,16 @@
 import "REeXPlus/form"
 import "REeXPlus/text"
 import "transpiler/common/place"
+import "transpiler/tree/declaration"
 import "transpiler/tree/expressions/calls/bytesCall"
 import "transpiler/tree/expressions/calls/bytesFactoryCall"
 import "transpiler/tree/expressions/calls/factoryCall"
 import "transpiler/tree/expressions/calls/listCall"
+import "transpiler/tree/expressions/calls/methodChoice"
 import "transpiler/tree/expressions/calls/privateCall"
 import "transpiler/tree/expressions/calls/publicCall"
 import "transpiler/tree/expressions/expression"
+import "transpiler/tree/method"
 import "transpiler/writing/body"
 import "transpiler/writing/value"
 
@@ -43,9 +46,25 @@ class MethodCall extends Expression {
         }
         if (object.type().isList()) { return ListCall.of(this.place(), object, this.name, this.arguments).translate(body); }
         let declared = body.program().declared(object.type().text());
-        if (declared.hasOwn(this.name) && declared.own(this.name).isHidden()) {
-            return PrivateCall.of(this.place(), object, declared.own(this.name), this.arguments).translate(body);
+        let methods = this.methodsOf(declared, body);
+        if (methods.count() == 0) {
+            this.place().stop(Form.of("'$1' has no method '$2'").with(object.type().text()).with(this.name).text());
         }
-        return PublicCall.of(this.place(), object, this.name, this.arguments).translate(body);
+        let choice = MethodChoice.among(methods, this.arguments, this.place(), body);
+        let method = choice.chosen();
+        if (method.isHidden()) { return PrivateCall.of(this.place(), object, method, choice.arguments()).translate(body); }
+        return PublicCall.of(this.place(), object, method, choice.arguments()).translate(body);
+    }
+
+    // The methods with the name. The private ones are among them for their own class; for another
+    // they are only when there are no others, to be told of.
+    private methodsOf(declared: Declaration, body: Body): List<Method> {
+        let found = declared.methodsNamed(this.name);
+        if (found.count() == 0 || declared.name().equals(body.inMethod().owner())) {
+            for (method of declared.methods()) {
+                if (method.isHidden() && method.name().equals(this.name)) { found.add(method); }
+            }
+        }
+        return found;
     }
 }

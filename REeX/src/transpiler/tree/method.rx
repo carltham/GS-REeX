@@ -20,6 +20,7 @@ class Method {
     private returned: Type;
     private block: Block;
     private hidden: bool;
+    private number: int;    // among those with the same name in the class
 
     factory of(place: Place, owner: Text, name: Text, parameters: Parameters, returned: Type, block: Block) {
         this.place = place;
@@ -52,7 +53,10 @@ class Method {
 
     isFactory(): bool { return false; }
 
-    signature(): Text { return Form.of("($1): $2").with(this.parameters.types()).with(this.returned.text()).text(); }
+    setNumber(number: int): void { this.number = number; }
+
+    // What tells it from all other methods: its name and the types of its parameters.
+    key(): Text { return Form.of("$1($2)").with(this.name).with(this.parameters.types()).text(); }
 
     checkTypes(program: Program, place: Place): void {
         if (!this.returned.is("void")) { program.typeRules().checkType(this.returned, place); }
@@ -60,7 +64,10 @@ class Method {
     }
 
     // The name of the C function, and what in a message says where it is.
-    nameInC(): Text { return Form.of("reexm_$1_$2").with(this.owner).with(this.name).text(); }
+    nameInC(): Text {
+        if (this.number < 2) { return Form.of("reexm_$1_$2").with(this.owner).with(this.name).text(); }
+        return Form.of("reexm_$1_$2_$3").withNumber(this.number).with(this.owner).with(this.name).text();
+    }
     title(): Text { return Form.of("$1.$2").with(this.owner).with(this.nameInC()).text(); }
 
     // The parameters of the C function.
@@ -70,6 +77,9 @@ class Method {
         this.parameters.addDeclarationsInC(all);
         return all.text();
     }
+
+    // What the C function starts with, if anything.
+    openingInC(): Text { return Text.create(); }
 
     // The first line of the C function.
     head(): Text {

@@ -22,6 +22,16 @@ class Declaration {
     name(): Text { return this.name; }
     methods(): List<Method> { return this.methods; }
 
+    // Methods with the same name get numbers, which keep them apart in C.
+    addMethod(method: Method): void {
+        let number = 1;
+        for (one of this.methods) {
+            if (one.name().equals(method.name())) { number = number + 1; }
+        }
+        method.setNumber(number);
+        this.methods.add(method);
+    }
+
     isInterface(): bool { return true; }
 
     // A private one is only for its own file.
@@ -41,7 +51,25 @@ class Declaration {
         }
     }
 
-    // Whether it has a method that other classes may call, of its own or from what it builds on.
-    hasMethod(name: Text): bool { return this.hasOwn(name); }
-    method(name: Text): Method { return this.own(name); }
+    // The methods with a name that other classes may call, its own and those of what it builds on.
+    methodsNamed(name: Text): List<Method> {
+        let found = List<Method>.create();
+        for (method of this.methods) {
+            if (!method.isHidden() && method.name().equals(name)) { found.add(method); }
+        }
+        return found;
+    }
+
+    // Whether other classes may call a method with a key, and the method.
+    hasMethod(key: Text): bool {
+        for (method of this.methods) {
+            if (!method.isHidden() && method.key().equals(key)) { return true; }
+        }
+        return false;
+    }
+    method(key: Text): Method {
+        for (method of this.methods) {
+            if (!method.isHidden() && method.key().equals(key)) { return method; }
+        }
+    }
 }

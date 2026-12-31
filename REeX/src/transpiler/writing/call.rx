@@ -45,7 +45,7 @@ class Call {
         let i = 0;
         for (argument of arguments) {
             let parameter = parameters.listed().at(i);
-            let value = argument.translate(this.body);
+            let value = argument.translateAs(parameter.type(), this.body);
             this.body.program().typeRules().need(value.type(), parameter.type(), place, Form.of("argument of $1").with(what).text());
             if (this.body.program().typeRules().isObject(value.type())) {
                 let holder = this.hold(value);

@@ -22,11 +22,13 @@ class Locals {
     private variables: Variables;
     private temporaries: int;
 
-    factory within(lines: CodeLines, rules: TypeRules) {
+    factory within(lines: CodeLines, rules: TypeRules, variables: Variables) {
         this.lines = lines;
         this.rules = rules;
-        this.variables = Variables.create();
+        this.variables = variables;
     }
+
+    known(): Variables { return this.variables; }
 
     // What is declared after enter() is released by leave().
     enter(): void {
@@ -63,9 +65,8 @@ class Locals {
 
     // The same, to give it another value.
     changeable(name: Text, place: Place): Value {
-        if (this.variables.find(name, place).isFixed()) {
-            place.stop(Form.of("'$1' is given by the for, and cannot be changed").with(name).text());
-        }
+        let found = this.variables.find(name, place);
+        if (found.isFixed()) { place.stop(Form.of("'$1' $2").with(name).with(found.whyFixed()).text()); }
         return this.variable(name, place);
     }
 
@@ -75,7 +76,7 @@ class Locals {
 
     declareFixed(place: Place, name: Text, value: Value): void {
         this.declare(place, name, value, value.type());
-        this.variables.find(name, place).fix();
+        this.variables.find(name, place).fix("is given by the for, and cannot be changed");
     }
 
     // Holds an object in a variable that the program cannot name, and gives its name in C.

@@ -6,6 +6,7 @@ import "REeXPlus/form"
 import "REeXPlus/text"
 import "transpiler/common/place"
 import "transpiler/tree/classDeclaration"
+import "transpiler/tree/expressions/calls/methodChoice"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/method"
 import "transpiler/writing/body"
@@ -32,8 +33,11 @@ class SuperCall extends Expression {
             if (!parent.hasFactory(this.name)) { this.stopWithout("factory", parent); }
             return this.calling(parent.factoryNamed(this.name), Form.of("factory '$1.$2'").with(parent.name()).with(this.name).text(), body);
         }
-        if (!parent.hasMethod(this.name)) { this.stopWithout("method", parent); }
-        return this.calling(parent.method(this.name), Form.of("method '$1'").with(this.name).text(), body);
+        let methods = parent.methodsNamed(this.name);
+        if (methods.count() == 0) { this.stopWithout("method", parent); }
+        let choice = MethodChoice.among(methods, this.arguments, this.place(), body);
+        this.arguments = choice.arguments();
+        return this.calling(choice.chosen(), Form.of("method '$1'").with(this.name).text(), body);
     }
 
     private stopWithout(what: string, parent: ClassDeclaration): void {

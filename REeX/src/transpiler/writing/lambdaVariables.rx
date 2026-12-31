@@ -1,0 +1,42 @@
+// The variables in a lambda. It can also read those outside it: their values are kept in its object
+// when that is created, so neither the lambda nor what comes after it can change them.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/writing/variable"
+import "transpiler/writing/variables"
+
+class LambdaVariables extends Variables {
+    private nameInC: Text;
+    private outside: Variables;
+    private kept: List<Variable>;
+
+    factory within(outside: Variables, nameInC: Text) {
+        super.create();
+        this.nameInC = nameInC;
+        this.outside = outside;
+        this.kept = List<Variable>.create();
+    }
+
+    // Those outside that the lambda reads.
+    readOutside(): List<Variable> { return this.kept; }
+
+    hasNamed(name: Text): bool { return super.hasNamed(name) || this.outside.hasNamed(name); }
+
+    find(name: Text, place: Place): Variable {
+        if (super.hasNamed(name)) { return super.find(name, place); }
+        for (one of this.kept) {
+            if (one.name().equals(name)) { return one; }
+        }
+        let there = this.outside.find(name, place);
+        there.fix("is used in a lambda, and cannot be changed after it");
+        let code = Form.of("((reexs_$1 *)me)->f_$2").with(this.nameInC).with(name).text();
+        let one = Variable.of(there.place(), name, there.type(), code);
+        one.fix("is outside the lambda, which can read it but not change it");
+        this.kept.add(one);
+        return one;
+    }
+}

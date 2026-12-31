@@ -9,6 +9,7 @@ import "transpiler/tree/typedName"
 
 class Variable extends TypedName {
     private code: Text;
+    private why: string;    // it is fixed
     private fixed: bool;
 
     factory of(place: Place, name: Text, type: Type, code: Text) {
@@ -19,6 +20,10 @@ class Variable extends TypedName {
     code(): Text { return this.code; }
 
     // A fixed variable is not given another value.
-    fix(): void { this.fixed = true; }
+    fix(why: string): void {
+        this.fixed = true;
+        this.why = why;
+    }
     isFixed(): bool { return this.fixed; }
+    whyFixed(): Text { return Text.of(this.why); }
 }

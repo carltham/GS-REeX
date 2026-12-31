@@ -35,10 +35,23 @@ class TypeRules {
         this.checkType(type, place);
     }
 
+    fits(from: Type, to: Type): bool {
+        if (from.same(to) || from.is("int") && to.is("float")) { return true; }
+        return !from.isPrimitive() && this.program.isClass(from.text()) && this.program.classNamed(from.text()).isA(to.text());
+    }
+
+    // Whether a lambda can be used as a type: an interface with one method, which takes nothing and
+    // returns nothing.
+    fitsLambda(type: Type): bool {
+        if (!this.program.hasInterface(type.text())) { return false; }
+        let methods = this.program.declared(type.text()).methods();
+        return methods.count() == 1 && methods.at(0).parameters().count() == 0 && methods.at(0).type().is("void");
+    }
+
     // Stops if a value of one type cannot be used as another; what says what it is for.
     need(from: Type, to: Type, place: Place, what: Text): void {
-        if (from.same(to) || from.is("int") && to.is("float")) { return; }
-        if (!from.isPrimitive() && this.program.isClass(from.text()) && this.program.classNamed(from.text()).isA(to.text())) { return; }
-        place.stop(Form.of("$1: expected $2 but got $3").with(what).with(to.text()).with(from.text()).text());
+        if (!this.fits(from, to)) {
+            place.stop(Form.of("$1: expected $2 but got $3").with(what).with(to.text()).with(from.text()).text());
+        }
     }
 }

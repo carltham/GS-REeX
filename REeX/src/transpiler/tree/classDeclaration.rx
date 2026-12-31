@@ -61,12 +61,19 @@ class ClassDeclaration extends Declaration {
     }
 
     // Methods and factories, its own or of those it builds on.
-    hasMethod(name: Text): bool {
-        return this.hasOwn(name) && !this.own(name).isHidden() || this.isLinked && this.parent.hasMethod(name);
+    methodsNamed(name: Text): List<Method> {
+        let found = super.methodsNamed(name);
+        if (this.isLinked) {
+            for (method of this.parent.methodsNamed(name)) {
+                if (!super.hasMethod(method.key())) { found.add(method); }
+            }
+        }
+        return found;
     }
-    method(name: Text): Method {
-        if (this.hasOwn(name) || !this.isLinked) { return this.own(name); }
-        return this.parent.method(name);
+    hasMethod(key: Text): bool { return super.hasMethod(key) || this.isLinked && this.parent.hasMethod(key); }
+    method(key: Text): Method {
+        if (super.hasMethod(key) || !this.isLinked) { return super.method(key); }
+        return this.parent.method(key);
     }
     hasFactory(name: Text): bool {
         for (one of this.factories) {

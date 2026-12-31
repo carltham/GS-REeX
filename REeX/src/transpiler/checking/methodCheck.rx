@@ -1,0 +1,32 @@
+// Whether a method is right beside others. Methods with the same name are told apart by the types of
+// their parameters.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/tree/method"
+
+class MethodCheck {
+    private method: Method;
+
+    factory of(method: Method) { this.method = method; }
+
+    // Stops if its class or interface has another that cannot be told from it.
+    checkAlone(methods: List<Method>): void {
+        for (other of methods) {
+            if (other == this.method) { return; }
+            if (other.key().equals(this.method.key())) {
+                this.method.place().stop(Form.of("method '$1' is declared twice").with(this.method.key()).text());
+            }
+        }
+    }
+
+    // Stops if it does not return the same as the one that it takes the place of.
+    checkReplaces(replaced: Method, owner: Text): void {
+        if (!replaced.type().same(this.method.type())) {
+            this.method.place().stop(Form.of("method '$1' must return $2, as in '$3'")
+                .with(this.method.key()).with(replaced.type().text()).with(owner).text());
+        }
+    }
+}
