@@ -1,0 +1,41 @@
+// A call of a method of List, a built-in class.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/builtIn/builtInList"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class ListCall {
+    private place: Place;
+    private list: Value;
+    private name: Text;
+    private arguments: List<Expression>;
+
+    factory of(place: Place, list: Value, name: Text, arguments: List<Expression>) {
+        this.place = place;
+        this.list = list;
+        this.name = name;
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        let methods = BuiltInList.of(this.list.type().element(), this.place);
+        if (!methods.hasMethod(this.name)) {
+            this.place.stop(Form.of("'$1' has no method '$2'").with(this.list.type().text()).with(this.name).text());
+        }
+        let method = methods.method(this.name);
+        let call = Call.from(body);
+        let holder = call.hold(this.list);
+        call.addName(holder);
+        call.pass(this.arguments, method.parameters(), this.place, Form.of("method '$1'").with(this.name).text());
+        call.release(holder);
+        call.addName(this.place.quotedInC(Form.of("List.$1").with(this.name).text()));
+        return call.result(Form.of("reex_list_$1($2)").with(this.name).with(call.passed()).text(), method.type());
+    }
+}

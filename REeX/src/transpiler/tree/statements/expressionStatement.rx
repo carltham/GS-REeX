@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import "transpiler/common/form"
+import "REeXPlus/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/statement"
@@ -20,6 +20,6 @@ class ExpressionStatement extends Statement {
         let value = this.value.translate(body);
         let form = "$1;";
         if (value.isOwned()) { form = "reex_release($1);"; }
-        body.emit(Form.of(form).with(value.code()).text());
+        body.lines().emit(Form.of(form).with(value.code()).text());
     }
 }

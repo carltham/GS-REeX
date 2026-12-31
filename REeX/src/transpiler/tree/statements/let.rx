@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/statement"
@@ -38,6 +38,6 @@ class Let extends Statement {
             body.program().typeRules().need(type, this.type, this.place(), Form.of("let $1").with(this.name).text());
             type = this.type;
         }
-        body.declare(this.place(), this.name, value, type);
+        body.locals().declare(this.place(), this.name, value, type);
     }
 }

@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/stream"
 import "REeXPlus/text"
-import "transpiler/common/form"
 
 class Failure {
     private message: Text;

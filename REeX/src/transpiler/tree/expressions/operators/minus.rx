@@ -1,0 +1,26 @@
+// - before a number.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class Minus extends Expression {
+    private value: Expression;
+
+    factory of(place: Place, value: Expression) {
+        super.at(place);
+        this.value = value;
+    }
+
+    translate(body: Body): Value {
+        let value = this.value.translate(body);
+        if (!value.type().isNumber()) {
+            this.place().stop(Form.of("'-' needs a number but got $1").with(value.type().text()).text());
+        }
+        return Value.of(Form.of("(-$1)").with(value.code()).text(), value.type(), false);
+    }
+}

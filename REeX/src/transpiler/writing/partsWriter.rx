@@ -1,0 +1,64 @@
+// Writes a program as C for reading: a file for each .rx file, in the same folders as those, and one
+// with what they share.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/path"
+import "REeXPlus/text"
+import "transpiler/common/failure"
+import "transpiler/reading/sourceFile"
+import "transpiler/tree/named"
+import "transpiler/tree/names"
+import "transpiler/writing/codeFile"
+import "transpiler/writing/output"
+import "transpiler/writing/programWriter"
+
+class PartsWriter extends ProgramWriter {
+    // The folder has to be there.
+    writeParts(folder: Path): void {
+        let written = Names.create();
+        for (file of this.files().sources()) {
+            if (written.has(file.nameInC())) {
+                Failure.because(Form.of("two files would become $1").with(file.nameInC()).text()).report();
+            }
+            written.addNamed(Named.of(this.files().program().start(), file.nameInC()));
+            CodeFile.in(folder, file.nameInC()).save(this.partOf(file));
+        }
+        CodeFile.in(folder, Text.of("declarations.h")).save(this.declarations());
+    }
+
+    private declarations(): Text {
+        let output = Output.create();
+        this.writeTitle(this.files().firstFile(), output);
+        output.putLine(Text.of("#ifndef DECLARATIONS_H\n#define DECLARATIONS_H\n\n#include \"reex.h\"\n"));
+        this.writeShared(true, output);
+        output.putLine(Text.of("#endif"));
+        return output.text();
+    }
+
+    // The C file of one .rx file. That of the first file takes in all the others, so that gcc is
+    // given it alone.
+    private partOf(file: SourceFile): Text {
+        let isFirst = file == this.files().firstFile();
+        let output = Output.reading(file.text());
+        this.writeTitle(file, output);
+        if (isFirst) { this.writeIncludes(output); }
+        output.putLine(Text.create());
+        for (one of this.classes()) {
+            if (one.place().file().equals(file.name())) {
+                this.writer(one, output).writeDescription();
+                this.writer(one, output).writeBodies();
+            }
+        }
+        if (isFirst) { this.writeStart(output); }
+        return output.text();
+    }
+
+    private writeIncludes(output: Output): void {
+        output.putLine(Text.of("#include \"declarations.h\""));
+        for (file of this.files().sources()) {
+            if (file != this.files().firstFile()) { output.putLine(Form.of("#include \"$1\"").with(file.nameInC()).text()); }
+        }
+    }
+}

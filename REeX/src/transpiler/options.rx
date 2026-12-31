@@ -3,29 +3,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/arguments"
+import "REeXPlus/form"
+import "REeXPlus/path"
 import "REeXPlus/stream"
 import "REeXPlus/text"
 import "transpiler/common/failure"
-import "transpiler/common/form"
-import "transpiler/common/path"
-import "transpiler/common/place"
 import "transpiler/common/words"
-import "transpiler/tree/named"
-import "transpiler/tree/names"
-import "transpiler/tree/type"
+import "transpiler/reading/importFolder"
+import "transpiler/reading/importFolders"
 
 class Options {
     private program: Text;
     private output: Text;
     private parts: Text;      // the folder for C made for reading; empty if none is wanted
-    private folders: Names;   // those to import from: a name, and the path as its code
+    private folders: ImportFolders;
     private onlyC: bool;
 
     factory read(arguments: Arguments) {
         this.program = Text.create();
         this.output = Text.create();
         this.parts = Text.create();
-        this.folders = Names.create();
+        this.folders = ImportFolders.create();
         let programs = 0;
         let i = 1;
         while (arguments.argument(i).length() > 0) {
@@ -48,17 +46,17 @@ class Options {
     private setOption(option: Text, value: Text): void {
         if (option.is("-o")) { this.output = value; }
         if (option.is("-s")) { this.parts = value; }
-        if (option.is("-I")) { this.addFolder(value); }
+        if (option.is("-I")) { this.setFolder(value); }
     }
 
     // Adds name=folder.
-    private addFolder(given: Text): void {
+    private setFolder(given: Text): void {
         let equal = 0;
         while (equal < given.length() && given.at(equal) != 61) { equal = equal + 1; }
         if (equal == 0 || equal == given.length()) {
             Failure.because(Form.of("-I needs name=folder but found '$1'").with(given).text()).report();
         }
-        this.folders.addNamed(Named.coded(Place.at(given, 1), given.slice(0, equal), Type.called("void"), given.slice(equal + 1, given.length())));
+        this.folders.addFolder(ImportFolder.of(given.slice(0, equal), given.slice(equal + 1, given.length())));
     }
 
     private explain(): void {
@@ -69,6 +67,6 @@ class Options {
     programFile(): Text { return this.program; }
     output(): Text { return this.output; }
     parts(): Text { return this.parts; }
-    folders(): Names { return this.folders; }
+    folders(): ImportFolders { return this.folders; }
     isOnlyC(): bool { return this.onlyC; }
 }

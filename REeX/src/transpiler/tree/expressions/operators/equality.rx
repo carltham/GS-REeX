@@ -1,0 +1,29 @@
+// == and !=. Two objects are equal when they are the same object.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "transpiler/tree/expressions/operators/binary"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class Equality extends Binary {
+    combine(left: Value, right: Value, body: Body): Value {
+        if (body.program().typeRules().isObject(left.type()) && body.program().typeRules().isObject(right.type())) {
+            let call = Call.from(body);
+            let first = call.hold(left);
+            call.release(first);
+            let second = call.hold(right);
+            call.release(second);
+            let code = Form.of("$1 $2 $3").with(first).with(this.sign()).with(second).text();
+            return call.result(code, Type.called("bool"));
+        }
+        let numbers = left.type().isNumber() && right.type().isNumber();
+        if (!numbers && (!left.type().same(right.type()) || left.type().is("void"))) {
+            this.place().stop(Form.of("cannot compare $1 with $2").with(left.type().text()).with(right.type().text()).text());
+        }
+        return Value.plain(this.joined(left, right), "bool");
+    }
+}

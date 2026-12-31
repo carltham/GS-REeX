@@ -4,8 +4,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/tree/type"
 
 class Value {

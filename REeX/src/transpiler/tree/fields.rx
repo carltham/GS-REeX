@@ -1,0 +1,29 @@
+// The fields of a class.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/tree/typedName"
+
+class Fields {
+    private fields: List<TypedName>;
+
+    factory create() { this.fields = List<TypedName>.create(); }
+
+    addField(field: TypedName): void { this.fields.add(field); }
+    listed(): List<TypedName> { return this.fields; }
+
+    has(name: Text): bool {
+        for (field of this.fields) {
+            if (field.name().equals(name)) { return true; }
+        }
+        return false;
+    }
+
+    // The first with a name; only when has() is true.
+    fieldNamed(name: Text): TypedName {
+        for (field of this.fields) {
+            if (field.name().equals(name)) { return field; }
+        }
+    }
+}

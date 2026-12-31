@@ -1,0 +1,32 @@
+// A C file on the disk.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/file"
+import "REeXPlus/form"
+import "REeXPlus/path"
+import "REeXPlus/text"
+import "transpiler/common/failure"
+
+class CodeFile {
+    private path: Path;
+
+    factory at(path: Path) { this.path = path; }
+
+    // One in a folder that is there. The folders in its name are made.
+    factory in(folder: Path, name: Text) {
+        this.path = folder.to(name);
+        let i = 0;
+        while (i < name.length()) {
+            if (name.at(i) == 47) { platform("mkdir", folder.to(name.slice(0, i)).text().bytes(), 511); }
+            i = i + 1;
+        }
+    }
+
+    // Stops if it cannot be written.
+    save(code: Text): void {
+        if (!File.at(this.path.text()).writeOpenly(code)) {
+            Failure.because(Form.of("$1 cannot be written").with(this.path.text()).text()).report();
+        }
+    }
+}

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/statement"
@@ -27,14 +27,14 @@ class Return extends Statement {
             if (type.is("void")) { this.place().stop(Text.of("this returns nothing")); }
             let value = this.value.translate(body);
             body.program().typeRules().need(value.type(), type, this.place(), Text.of("return"));
-            let result = body.temporary();
-            body.define(result, value, type);
-            body.releaseAll();
-            body.emit(Form.of("return $1;").with(result).text());
+            let result = body.locals().temporary();
+            body.locals().define(result, value, type);
+            body.locals().releaseAll();
+            body.lines().emit(Form.of("return $1;").with(result).text());
         } else {
             if (!type.is("void")) { this.place().stop(Form.of("return needs a $1 value").with(type.text()).text()); }
-            body.releaseAll();
-            body.emit(Text.of("return;"));
+            body.locals().releaseAll();
+            body.lines().emit(Text.of("return;"));
         }
     }
 }

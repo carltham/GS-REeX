@@ -1,0 +1,45 @@
+// Whether a file is as each file must be: it says what it is for, and has one public class or
+// interface, which it is named as. Private ones may be beside it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/path"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/reading/sourceFile"
+import "transpiler/tree/declaration"
+import "transpiler/tree/program"
+
+class FileCheck {
+    private file: SourceFile;
+    private program: Program;
+
+    factory of(file: SourceFile, program: Program) {
+        this.file = file;
+        this.program = program;
+    }
+
+    check(): void {
+        if (!this.file.startsWithComment()) {
+            Place.at(this.file.name(), 1).stop(Text.of("the file does not start with a comment on what it is for"));
+        }
+        let found = false;
+        for (one of this.program.declarations()) {
+            if (one.place().file().equals(this.file.name()) && !one.isHidden()) {
+                if (found) { one.place().stop(Form.of("'$1' needs a file of its own").with(one.name()).text()); }
+                this.checkName(one);
+                found = true;
+            }
+        }
+    }
+
+    // Main is in a file with any name: that of its program.
+    private checkName(one: Declaration): void {
+        let name = one.name();
+        let wanted = Form.of("$1$2.rx").with(name.slice(0, 1).lowerCase()).with(name.slice(1, name.length())).text();
+        if (!name.is("Main") && !Path.of(this.file.name()).name().equals(wanted)) {
+            one.place().stop(Form.of("'$1' belongs in $2").with(name).with(wanted).text());
+        }
+    }
+}

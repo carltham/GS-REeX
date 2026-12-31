@@ -1,11 +1,14 @@
-// Whether each file imports what it uses.
+// Whether each file imports what it uses, and nothing else.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import "transpiler/common/form"
+import "REeXPlus/form"
+import "REeXPlus/path"
 import "transpiler/reading/files"
 import "transpiler/reading/sourceFile"
 import "transpiler/reading/token"
+import "transpiler/tree/named"
+import "transpiler/tree/names"
 
 class ImportCheck {
     private files: Files;
@@ -14,15 +17,17 @@ class ImportCheck {
 
     check(): void {
         for (file of this.files.sources()) {
+            let used = Names.create();    // the files that it uses
             let afterDot = false;
             for (token of file.tokens()) {
-                if (token.is("id") && !afterDot) { this.checkName(token, file); }
+                if (token.is("id") && !afterDot) { this.checkName(token, file, used); }
                 afterDot = token.isSign(".");
             }
+            this.checkUsed(file, used);
         }
     }
 
-    private checkName(token: Token, file: SourceFile): void {
+    private checkName(token: Token, file: SourceFile, used: Names): void {
         if (!this.files.program().has(token.text())) { return; }
         let declared = this.files.program().lastDeclared(token.text());
         let home = declared.place().file();
@@ -32,6 +37,16 @@ class ImportCheck {
         }
         if (!file.imported().has(home)) {
             token.place().stop(Form.of("'$1' is in $2, which is not imported").with(token.text()).with(home).text());
+        }
+        used.addNamed(Named.of(token.place(), home));
+    }
+
+    private checkUsed(file: SourceFile, used: Names): void {
+        for (one of file.imported().all()) {
+            if (!used.has(one.name())) {
+                let name = Path.of(one.name()).withoutEnding().name();
+                one.place().stop(Form.of("'$1' is imported but not used").with(name).text());
+            }
         }
     }
 }

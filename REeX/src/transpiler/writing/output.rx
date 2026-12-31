@@ -3,17 +3,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
-import "transpiler/reading/sourceFile"
+import "transpiler/writing/sourceLines"
 
 class Output {
     private lines: Text;
-    private source: SourceFile;
+    private source: SourceLines;
     private commented: bool;
 
     factory create() { this.lines = Text.create(); }
-    factory reading(source: SourceFile) {
+    factory reading(source: Text) {
         this.lines = Text.create();
-        this.source = source;
+        this.source = SourceLines.of(source);
         this.commented = true;
     }
 

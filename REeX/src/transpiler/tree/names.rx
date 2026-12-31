@@ -3,11 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
-import "transpiler/common/codeList"
-import "transpiler/common/form"
-import "transpiler/common/place"
 import "transpiler/tree/named"
-import "transpiler/tree/program"
 
 class Names {
     private names: List<Named>;
@@ -27,41 +23,5 @@ class Names {
             i = i + 1;
         }
         return 0 - 1;
-    }
-
-    // The first with a name; only when has() is true.
-    named(name: Text): Named { return this.names.at(this.indexOf(name)); }
-
-    // The types, as they are written in the program.
-    types(): Text {
-        let all = CodeList.create();
-        for (named of this.names) {
-            all.addCode(named.type().text());
-        }
-        return all.text();
-    }
-
-    // Stops if a type is not known; place is that of the method.
-    checkTypes(program: Program, place: Place): void {
-        for (named of this.names) {
-            program.typeRules().checkType(named.type(), place);
-        }
-    }
-
-    // As the parameters of a C function: their types, declarations or names, added to a list.
-    addTypesInC(list: CodeList): void {
-        for (named of this.names) {
-            list.addCode(named.type().inC());
-        }
-    }
-    addDeclarationsInC(list: CodeList): void {
-        for (named of this.names) {
-            list.addCode(named.type().declares(Form.of("p_$1").with(named.name()).text()));
-        }
-    }
-    addNamesInC(list: CodeList): void {
-        for (named of this.names) {
-            list.addCode(Form.of("p_$1").with(named.name()).text());
-        }
     }
 }

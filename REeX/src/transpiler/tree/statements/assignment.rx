@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/statement"
@@ -24,10 +24,10 @@ class Assignment extends Statement {
         let value = this.value.translate(body);
         body.program().typeRules().need(value.type(), target.type(), this.place(), Text.of("assignment"));
         if (body.program().typeRules().isObject(target.type())) {
-            body.emit(Form.of("{ reex_obj *$1 = $2; reex_release($3); $3 = $1; }")
-                .with(body.temporary()).with(value.kept()).with(target.code()).text());
+            body.lines().emit(Form.of("{ reex_obj *$1 = $2; reex_release($3); $3 = $1; }")
+                .with(body.locals().temporary()).with(value.kept()).with(target.code()).text());
         } else {
-            body.emit(Form.of("$1 = $2;").with(target.code()).with(value.code()).text());
+            body.lines().emit(Form.of("$1 = $2;").with(target.code()).with(value.code()).text());
         }
     }
 }

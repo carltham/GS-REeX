@@ -2,33 +2,34 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
 import "transpiler/checking/classCheck"
-import "transpiler/common/form"
+import "transpiler/checking/fileCheck"
+import "transpiler/checking/importCheck"
+import "transpiler/checking/signatureCheck"
 import "transpiler/common/words"
+import "transpiler/reading/files"
 import "transpiler/tree/program"
-import "transpiler/writing/selectors"
 
 class ProgramCheck {
+    private files: Files;
     private program: Program;
-    private selectors: Selectors;
 
-    factory of(program: Program, selectors: Selectors) {
-        this.program = program;
-        this.selectors = selectors;
+    factory of(files: Files) {
+        this.files = files;
+        this.program = files.program();
     }
 
-    // Stops if something is not declared as it must be. The names of the methods are collected.
+    // Stops if something is not declared as it must be.
     check(): void {
+        for (file of this.files.sources()) { FileCheck.of(file, this.program).check(); }
+        ImportCheck.of(this.files).check();
         this.checkNames();
-        for (one of this.program.classes()) {
-            one.link(this.program);
-        }
         for (one of this.program.classes()) {
             ClassCheck.of(one, this.program).check();
         }
-        this.collect(false);
-        this.collect(true);
+        SignatureCheck.of(this.program).check();
         for (one of this.program.classes()) {
             ClassCheck.of(one, this.program).checkInterfaces();
         }
@@ -50,13 +51,6 @@ class ProgramCheck {
             if (this.program.declared(one.name()) != one || Words.of("int float bool string void Bytes List platform").has(one.name())) {
                 one.place().stop(Form.of("'$1' is declared twice").with(one.name()).text());
             }
-        }
-    }
-
-    // Collects the names of the methods of all interfaces, or of all classes.
-    private collect(interfaces: bool): void {
-        for (one of this.program.declarations()) {
-            if (one.isInterface() == interfaces) { this.selectors.collectFrom(one.methods(), this.program); }
         }
     }
 }

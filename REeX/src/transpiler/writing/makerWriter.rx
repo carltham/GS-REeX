@@ -1,0 +1,63 @@
+// Writes in C what creates the objects of a class.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/tree/classDeclaration"
+import "transpiler/tree/method"
+import "transpiler/tree/named"
+import "transpiler/tree/names"
+import "transpiler/writing/output"
+
+class MakerWriter {
+    private one: ClassDeclaration;
+    private output: Output;
+
+    factory of(one: ClassDeclaration, output: Output) {
+        this.one = one;
+        this.output = output;
+    }
+
+    // One for each factory, of the class itself and of those it builds on; or only the first line of each.
+    writeMakers(whole: bool): void {
+        if (!this.one.hasFactories()) {
+            if (whole) {
+                this.output.putLine(Form.of("static reex_obj *reexn_$1_create(void) { return reex_new(&reexc_$1, \"$1.create\"); }").with(this.one.name()).text());
+            } else {
+                this.output.putLine(Form.of("static reex_obj *reexn_$1_create(void);").with(this.one.name()).text());
+            }
+            return;
+        }
+        let written = Names.create();
+        let above = this.one;
+        let more = true;
+        while (more) {
+            for (factory_ of above.factories()) {
+                if (!written.has(factory_.name())) {
+                    written.addNamed(Named.of(factory_.place(), factory_.name()));
+                    this.writeMaker(factory_, whole);
+                }
+            }
+            more = above.isExtended();
+            above = above.parent();
+        }
+    }
+
+    private writeMaker(factory_: Method, whole: bool): void {
+        let parameters = CodeList.create();
+        factory_.parameters().addDeclarationsInC(parameters);
+        if (factory_.parameters().count() == 0) { parameters.addCode(Text.of("void")); }
+        let head = Form.of("static reex_obj *reexn_$1_$2($3)").with(this.one.name()).with(factory_.name()).with(parameters.text()).text();
+        if (!whole) {
+            this.output.putLine(Form.of("$1;").with(head).text());
+            return;
+        }
+        let names = CodeList.create();
+        names.addCode(Text.of("o"));
+        factory_.parameters().addNamesInC(names);
+        this.output.putLine(Form.of("$1 { reex_obj *o = reex_new(&reexc_$2, \"$2.$3\"); $4($5); return o; }")
+            .with(head).with(this.one.name()).with(factory_.name()).with(factory_.nameInC()).with(names.text()).text());
+    }
+}

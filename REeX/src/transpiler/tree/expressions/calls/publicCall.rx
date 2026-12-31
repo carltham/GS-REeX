@@ -1,0 +1,48 @@
+// A call of a method that other classes may call. It is found in the method table of the object.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class PublicCall {
+    private place: Place;
+    private object: Value;
+    private name: Text;
+    private arguments: List<Expression>;
+
+    factory of(place: Place, object: Value, name: Text, arguments: List<Expression>) {
+        this.place = place;
+        this.object = object;
+        this.name = name;
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        let type = this.object.type().text();
+        let declared = body.program().declared(type);
+        if (!declared.hasMethod(this.name)) {
+            this.place.stop(Form.of("'$1' has no method '$2'").with(type).with(this.name).text());
+        }
+        let method = declared.method(this.name);
+        let call = Call.from(body);
+        let holder = call.hold(this.object);
+        call.addName(holder);
+        call.pass(this.arguments, method.parameters(), this.place, Form.of("method '$1'").with(this.name).text());
+        call.release(holder);
+        let types = CodeList.create();
+        types.addCode(Text.of("reex_obj *"));
+        method.parameters().addTypesInC(types);
+        let where = this.place.quotedInC(Form.of("$1.$2").with(type).with(this.name).text());
+        let code = Form.of("(($1 (*)($2))reex_check($3, $4)->cls->vt[$5])($6)")
+            .with(method.type().inC()).with(types.text()).with(holder).with(where)
+            .withNumber(body.selectors().numberOf(this.name)).with(call.passed()).text();
+        return call.result(code, method.type());
+    }
+}

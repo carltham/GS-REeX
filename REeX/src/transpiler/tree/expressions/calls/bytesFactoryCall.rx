@@ -1,0 +1,35 @@
+// A call of a factory of Bytes, the built-in class.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/type"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class BytesFactoryCall extends Expression {
+    private name: Text;
+    private arguments: List<Expression>;
+
+    factory of(place: Place, name: Text, arguments: List<Expression>) {
+        super.at(place);
+        this.name = name;
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        let factories = body.program().builtIn().ofClass();
+        if (!factories.hasMethod(this.name)) {
+            this.place().stop(Form.of("class 'Bytes' has no factory '$1'").with(this.name).text());
+        }
+        let title = Form.of("Bytes.$1").with(this.name).text();
+        let call = Call.from(body);
+        call.pass(this.arguments, factories.method(this.name).parameters(), this.place(), Form.of("factory '$1'").with(title).text());
+        call.addName(this.place().quotedInC(title));
+        return call.result(Form.of("reex_bytes_$1($2)").with(this.name).with(call.passed()).text(), Type.called("Bytes"));
+    }
+}

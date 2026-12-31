@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/file"
+import "REeXPlus/form"
+import "REeXPlus/path"
 import "REeXPlus/text"
 import "transpiler/common/failure"
-import "transpiler/common/form"
-import "transpiler/common/path"
 import "transpiler/reading/lexer"
 import "transpiler/reading/token"
 import "transpiler/tree/names"
@@ -18,15 +18,12 @@ class SourceFile {
     private source: Text;
     private tokens: List<Token>;
     private imported: Names;
-    private lineNumber: int;    // the line asked for last, and where it starts
-    private lineStart: int;
 
     // Reads the file; stops if it cannot.
     factory read(name: Text) {
         this.name = name;
-        this.real = Path.of(name).real().text();
+        this.real = File.at(name).realPath();
         this.imported = Names.create();
-        this.lineNumber = 1;
         let file = File.at(name);
         if (!file.exists()) { this.fail("$1: No such file or directory"); }
         if (platform("access", name.bytes(), 4) != 0) { this.fail("$1: Permission denied"); } // R_OK
@@ -39,31 +36,13 @@ class SourceFile {
 
     name(): Text { return this.name; }
     realPath(): Text { return this.real; }
+    text(): Text { return this.source; }
     tokens(): List<Token> { return this.tokens; }
     imported(): Names { return this.imported; }
+
+    startsWithComment(): bool { return this.source.startsWith("//") || this.source.startsWith("/*"); }
 
     // The C file made from it, with the folders that it is in.
     nameInC(): Text { return this.inC; }
     setPlace(place: Text): void { this.inC = Form.of("$1.c").with(Path.of(place).withoutEnding().text()).text(); }
-
-    // A line of the file, without the space before it.
-    lineAt(number: int): Text {
-        if (number < this.lineNumber) {
-            this.lineNumber = 1;
-            this.lineStart = 0;
-        }
-        while (this.lineNumber < number) {
-            this.lineStart = this.lineEnd(this.lineStart) + 1;
-            this.lineNumber = this.lineNumber + 1;
-        }
-        let start = this.lineStart;
-        while (this.source.at(start) == 32 || this.source.at(start) == 9) { start = start + 1; }
-        return this.source.slice(start, this.lineEnd(start));
-    }
-
-    private lineEnd(start: int): int {
-        let end = start;
-        while (end < this.source.length() && this.source.at(end) != 10) { end = end + 1; }
-        return end;
-    }
 }

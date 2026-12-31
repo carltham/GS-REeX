@@ -1,0 +1,24 @@
+// A variable or a parameter, with its name in C. One without a name is only for the transpiler.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/type"
+import "transpiler/tree/typedName"
+
+class Variable extends TypedName {
+    private code: Text;
+    private fixed: bool;
+
+    factory of(place: Place, name: Text, type: Type, code: Text) {
+        super.typed(place, name, type);
+        this.code = code;
+    }
+
+    code(): Text { return this.code; }
+
+    // A fixed variable is not given another value.
+    fix(): void { this.fixed = true; }
+    isFixed(): bool { return this.fixed; }
+}

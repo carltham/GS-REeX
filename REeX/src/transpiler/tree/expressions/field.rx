@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/writing/body"
@@ -32,7 +32,7 @@ class Field extends Expression {
         if (!fields.has(this.name)) {
             this.place().stop(Form.of("class '$1' has no field '$2' (fields of other classes are private)").with(owner).with(this.name).text());
         }
-        return Value.of(Form.of("((reexs_$1 *)self)->f_$2").with(owner).with(this.name).text(), fields.named(this.name).type(), false);
+        return Value.of(Form.of("((reexs_$1 *)self)->f_$2").with(owner).with(this.name).text(), fields.fieldNamed(this.name).type(), false);
     }
 
     target(body: Body, place: Place): Value { return this.translate(body); }

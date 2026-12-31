@@ -1,0 +1,37 @@
+// The lines of an .rx file, for the C code that is made for reading.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+
+class SourceLines {
+    private source: Text;
+    private lineNumber: int;    // the line asked for last, and where it starts
+    private lineStart: int;
+
+    factory of(source: Text) {
+        this.source = source;
+        this.lineNumber = 1;
+    }
+
+    // A line, without the space before it.
+    lineAt(number: int): Text {
+        if (number < this.lineNumber) {
+            this.lineNumber = 1;
+            this.lineStart = 0;
+        }
+        while (this.lineNumber < number) {
+            this.lineStart = this.lineEnd(this.lineStart) + 1;
+            this.lineNumber = this.lineNumber + 1;
+        }
+        let start = this.lineStart;
+        while (this.source.at(start) == 32 || this.source.at(start) == 9) { start = start + 1; }
+        return this.source.slice(start, this.lineEnd(start));
+    }
+
+    private lineEnd(start: int): int {
+        let end = start;
+        while (end < this.source.length() && this.source.at(end) != 10) { end = end + 1; }
+        return end;
+    }
+}

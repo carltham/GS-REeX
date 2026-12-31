@@ -5,6 +5,7 @@
 import "REeXPlus/text"
 import "transpiler/common/place"
 import "transpiler/tree/declaration"
+import "transpiler/tree/fields"
 import "transpiler/tree/method"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
@@ -15,20 +16,20 @@ class ClassDeclaration extends Declaration {
     private parent: ClassDeclaration;
     private isLinked: bool;
     private interfaces: Names;
-    private fields: Names;
+    private fields: Fields;
     private factories: List<Method>;
 
     factory of(place: Place, name: Text) {
         super.of(place, name);
         this.interfaces = Names.create();
-        this.fields = Names.create();
+        this.fields = Fields.create();
         this.factories = List<Method>.create();
     }
 
     isInterface(): bool { return false; }
 
     interfaces(): Names { return this.interfaces; }
-    fields(): Names { return this.fields; }
+    fields(): Fields { return this.fields; }
     factories(): List<Method> { return this.factories; }
 
     extend(parent: Text): void {

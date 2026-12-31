@@ -1,0 +1,42 @@
+// The lines of a C function, indented, with the lines of the program that they come from above them.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/writing/output"
+
+class CodeLines {
+    private output: Output;
+    private depth: int;
+    private commentedLine: int;
+
+    factory to(output: Output) {
+        this.output = output;
+        this.depth = 1;
+    }
+
+    emit(line: Text): void {
+        let indented = Text.create();
+        let i = 0;
+        while (i < this.depth) {
+            indented.addLiteral("    ");
+            i = i + 1;
+        }
+        indented.addText(line);
+        this.output.putLine(indented);
+    }
+
+    // The program's own line, once, above what it became.
+    comment(place: Place): void {
+        if (!this.output.isCommented() || place.line() == this.commentedLine) { return; }
+        this.commentedLine = place.line();
+        let line = this.output.sourceLine(place.line());
+        if (!line.endsWith("\\")) { this.emit(Form.of("// $1").with(line).text()); } // a \ last would take the next line too
+    }
+
+    // The lines that follow are in a block inside, until outwards().
+    inwards(): void { this.depth = this.depth + 1; }
+    outwards(): void { this.depth = this.depth - 1; }
+}

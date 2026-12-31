@@ -4,7 +4,7 @@
 
 import "REeXPlus/text"
 import "transpiler/common/place"
-import "transpiler/tree/builtInBytes"
+import "transpiler/tree/builtIn/builtInBytes"
 import "transpiler/tree/classDeclaration"
 import "transpiler/tree/declaration"
 import "transpiler/tree/typeRules"
@@ -38,6 +38,11 @@ class Program {
     }
     declarations(): List<Declaration> { return this.declarations; }
     classes(): List<ClassDeclaration> { return this.classes; }
+
+    // Lets each class find the one it builds on, when all are declared.
+    linkClasses(): void {
+        for (one of this.classes) { one.link(this); }
+    }
 
     typeRules(): TypeRules { return TypeRules.of(this); }
 

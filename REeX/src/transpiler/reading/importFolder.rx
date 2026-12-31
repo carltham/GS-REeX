@@ -1,0 +1,18 @@
+// A folder to import from, and the name it is imported by.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+
+class ImportFolder {
+    private name: Text;
+    private path: Text;
+
+    factory of(name: Text, path: Text) {
+        this.name = name;
+        this.path = path;
+    }
+
+    name(): Text { return this.name; }
+    path(): Text { return this.path; }
+}

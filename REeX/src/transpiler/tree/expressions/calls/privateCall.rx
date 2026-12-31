@@ -1,0 +1,38 @@
+// A call of a private method. It is not in the method table: no other class can have one in its place.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/expression"
+import "transpiler/tree/method"
+import "transpiler/writing/body"
+import "transpiler/writing/call"
+import "transpiler/writing/value"
+
+class PrivateCall {
+    private place: Place;
+    private object: Value;
+    private method: Method;
+    private arguments: List<Expression>;
+
+    factory of(place: Place, object: Value, method: Method, arguments: List<Expression>) {
+        this.place = place;
+        this.object = object;
+        this.method = method;
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        if (!this.method.owner().equals(body.inMethod().owner())) {
+            this.place.stop(Form.of("method '$1' is private in '$2'").with(this.method.name()).with(this.method.owner()).text());
+        }
+        let where = this.place.quotedInC(Form.of("$1.$2").with(this.method.owner()).with(this.method.name()).text());
+        let call = Call.from(body);
+        let holder = call.hold(this.object);
+        call.addName(Form.of("reex_check($1, $2)").with(holder).with(where).text());
+        call.pass(this.arguments, this.method.parameters(), this.place, Form.of("method '$1'").with(this.method.name()).text());
+        call.release(holder);
+        return call.result(Form.of("$1($2)").with(this.method.nameInC()).with(call.passed()).text(), this.method.type());
+    }
+}

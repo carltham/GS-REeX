@@ -2,16 +2,14 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/file"
 import "REeXPlus/text"
-import "transpiler/checking/importCheck"
-import "transpiler/common/path"
 import "transpiler/common/place"
 import "transpiler/reading/declarationParser"
 import "transpiler/reading/importFolders"
 import "transpiler/reading/reader"
 import "transpiler/reading/sourceFile"
 import "transpiler/tree/named"
-import "transpiler/tree/names"
 import "transpiler/tree/program"
 
 class Files {
@@ -19,12 +17,12 @@ class Files {
     private program: Program;
     private sources: List<SourceFile>;
 
-    factory read(first: Text, folders: Names) {
-        this.folders = ImportFolders.of(folders);
+    factory read(first: Text, folders: ImportFolders) {
+        this.folders = folders;
         this.program = Program.of(Place.at(first, 1));
         this.sources = List<SourceFile>.create();
         this.include(first);
-        ImportCheck.of(this).check();
+        this.program.linkClasses();
     }
 
     program(): Program { return this.program; }
@@ -33,7 +31,7 @@ class Files {
 
     // Reads a file, if it is not read already, and gives the name it has in messages.
     private include(name: Text): Text {
-        let real = Path.of(name).real().text();
+        let real = File.at(name).realPath();
         for (file of this.sources) {
             if (file.realPath().equals(real)) { return file.name(); }
         }

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/writing/body"
@@ -23,8 +23,8 @@ class Name extends Expression {
         if (body.program().isClass(this.name)) {
             this.place().stop(Form.of("use a factory to create a $1, for example $1.create()").with(this.name).text());
         }
-        return body.variable(this.name, this.place());
+        return body.locals().variable(this.name, this.place());
     }
 
-    target(body: Body, place: Place): Value { return body.changeable(this.name, place); }
+    target(body: Body, place: Place): Value { return body.locals().changeable(this.name, place); }
 }

@@ -3,11 +3,11 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
 import "transpiler/common/codeList"
-import "transpiler/common/form"
 import "transpiler/common/place"
-import "transpiler/tree/names"
+import "transpiler/tree/parameters"
 import "transpiler/tree/program"
 import "transpiler/tree/statements/block"
 import "transpiler/tree/type"
@@ -16,12 +16,12 @@ class Method {
     private place: Place;
     private owner: Text;
     private name: Text;
-    private parameters: Names;
+    private parameters: Parameters;
     private returned: Type;
     private block: Block;
     private hidden: bool;
 
-    factory of(place: Place, owner: Text, name: Text, parameters: Names, returned: Type, block: Block) {
+    factory of(place: Place, owner: Text, name: Text, parameters: Parameters, returned: Type, block: Block) {
         this.place = place;
         this.owner = owner;
         this.name = name;
@@ -31,7 +31,7 @@ class Method {
     }
 
     // A method of an interface.
-    factory declared(place: Place, name: Text, parameters: Names, returned: Type) {
+    factory declared(place: Place, name: Text, parameters: Parameters, returned: Type) {
         this.place = place;
         this.owner = Text.create();
         this.name = name;
@@ -42,7 +42,7 @@ class Method {
     place(): Place { return this.place; }
     owner(): Text { return this.owner; }
     name(): Text { return this.name; }
-    parameters(): Names { return this.parameters; }
+    parameters(): Parameters { return this.parameters; }
     type(): Type { return this.returned; }
     block(): Block { return this.block; }
 

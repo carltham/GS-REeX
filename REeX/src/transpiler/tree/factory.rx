@@ -2,16 +2,16 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/method"
-import "transpiler/tree/names"
+import "transpiler/tree/parameters"
 import "transpiler/tree/statements/block"
 import "transpiler/tree/type"
 
 class Factory extends Method {
-    factory of(place: Place, owner: Text, name: Text, parameters: Names, block: Block) {
+    factory of(place: Place, owner: Text, name: Text, parameters: Parameters, block: Block) {
         super.of(place, owner, name, parameters, Type.called("void"), block);
     }
 

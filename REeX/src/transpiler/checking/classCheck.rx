@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/tree/classDeclaration"
 import "transpiler/tree/method"
 import "transpiler/tree/program"
@@ -46,13 +46,11 @@ class ClassCheck {
     }
 
     private checkFields(): void {
-        let i = 0;
-        for (field of this.one.fields().all()) {
+        for (field of this.one.fields().listed()) {
             this.program.typeRules().checkType(field.type(), field.place());
-            if (this.one.fields().indexOf(field.name()) < i) {
+            if (this.one.fields().fieldNamed(field.name()) != field) {
                 field.place().stop(Form.of("field '$1' is declared twice").with(field.name()).text());
             }
-            i = i + 1;
         }
     }
 

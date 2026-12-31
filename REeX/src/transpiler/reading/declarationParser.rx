@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/reading/reader"
 import "transpiler/reading/statementParser"
@@ -13,7 +13,9 @@ import "transpiler/tree/factory"
 import "transpiler/tree/method"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
+import "transpiler/tree/parameters"
 import "transpiler/tree/program"
+import "transpiler/tree/typedName"
 
 class DeclarationParser {
     private reader: Reader;
@@ -58,13 +60,13 @@ class DeclarationParser {
         }
     }
 
-    private parameters(): Names {
-        let found = Names.create();
+    private parameters(): Parameters {
+        let found = Parameters.create();
         this.reader.expect("(");
         if (!this.reader.sees(")")) {
             let more = true;
             while (more) {
-                found.addNamed(this.typed(this.reader.takeName("name")));
+                found.addParameter(this.typed(this.reader.takeName("name")));
                 more = this.reader.accept(",");
             }
         }
@@ -73,10 +75,10 @@ class DeclarationParser {
     }
 
     // A name with the type that comes next.
-    private typed(name: Text): Named {
+    private typed(name: Text): TypedName {
         let place = this.reader.place();
         this.reader.expect(":");
-        return Named.typed(place, name, this.reader.takeType());
+        return TypedName.typed(place, name, this.reader.takeType());
     }
 
     private interfaceDeclared(place: Place): Declaration {
@@ -127,7 +129,7 @@ class DeclarationParser {
                 owner.methods().add(method);
             } else {
                 this.reader.expect(":");
-                owner.fields().addNamed(Named.typed(start, name, this.reader.takeType()));
+                owner.fields().addField(TypedName.typed(start, name, this.reader.takeType()));
                 this.reader.expect(";");
             }
         }

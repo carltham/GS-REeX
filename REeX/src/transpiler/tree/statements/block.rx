@@ -12,7 +12,7 @@ class Block {
 
     writeTo(body: Body): void {
         for (statement of this.statements) {
-            body.comment(statement.place());
+            body.lines().comment(statement.place());
             statement.writeTo(body);
         }
     }

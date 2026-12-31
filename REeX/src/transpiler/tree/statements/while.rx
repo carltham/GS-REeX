@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/block"
@@ -24,8 +24,8 @@ class While extends Statement {
     writeTo(body: Body): void {
         let value = this.condition.translate(body);
         body.program().typeRules().need(value.type(), Type.called("bool"), this.place(), Text.of("while condition"));
-        body.emit(Form.of("while ($1) {").with(value.code()).text());
+        body.lines().emit(Form.of("while ($1) {").with(value.code()).text());
         body.writeInner(this.block);
-        body.emit(Text.of("}"));
+        body.lines().emit(Text.of("}"));
     }
 }

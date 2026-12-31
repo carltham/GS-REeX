@@ -2,12 +2,12 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
 import "transpiler/common/codeList"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
-import "transpiler/tree/names"
+import "transpiler/tree/parameters"
 import "transpiler/tree/type"
 import "transpiler/writing/body"
 import "transpiler/writing/value"
@@ -30,21 +30,21 @@ class Call {
 
     // Holds an object while the call runs, and gives its name; release() must follow.
     hold(value: Value): Text {
-        let holder = this.body.temporary();
+        let holder = this.body.locals().temporary();
         this.before.addText(Form.of("reex_obj *$1 = $2; ").with(holder).with(value.kept()).text());
         return holder;
     }
     release(holder: Text): void { this.after.addText(Form.of("reex_release($1); ").with(holder).text()); }
 
     // Adds the arguments; what says what is called, in a message.
-    pass(arguments: List<Expression>, parameters: Names, place: Place, what: Text): void {
+    pass(arguments: List<Expression>, parameters: Parameters, place: Place, what: Text): void {
         if (arguments.count() != parameters.count()) {
             place.stop(Form.of("$1 takes $2 arguments but got $3")
                 .with(what).withNumber(parameters.count()).withNumber(arguments.count()).text());
         }
         let i = 0;
         for (argument of arguments) {
-            let parameter = parameters.all().at(i);
+            let parameter = parameters.listed().at(i);
             let value = argument.translate(this.body);
             this.body.program().typeRules().need(value.type(), parameter.type(), place, Form.of("argument of $1").with(what).text());
             if (this.body.program().typeRules().isObject(value.type())) {
@@ -64,7 +64,7 @@ class Call {
             return Value.of(Form.of("({ $1$2; $3})").with(this.before).with(code).with(this.after).text(), type, false);
         }
         let whole = Form.of("({ $1$2 $3 = $4; $5$3; })")
-            .with(this.before).with(type.inC()).with(this.body.temporary()).with(code).with(this.after).text();
+            .with(this.before).with(type.inC()).with(this.body.locals().temporary()).with(code).with(this.after).text();
         return Value.of(whole, type, this.body.program().typeRules().isObject(type));
     }
 }

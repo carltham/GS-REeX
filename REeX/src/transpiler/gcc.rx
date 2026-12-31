@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/command"
+import "REeXPlus/path"
 import "REeXPlus/text"
-import "transpiler/common/form"
-import "transpiler/common/path"
 
 class Gcc {
     private code: Text;
@@ -17,11 +17,8 @@ class Gcc {
 
     // Builds the program, and gives gcc's exit code.
     build(): int {
-        let command = Form.of("gcc -std=gnu11 -O2 -Wall -Wno-unused-function -I $1 $2 -o $3")
-            .with(this.quoted(this.runtime())).with(this.quoted(this.code)).with(this.quoted(this.output)).text();
-        let status = platform("system", command.bytes());
-        if (status > 0 && status < 256) { return 1; }
-        return status / 256;
+        return Command.create().say("gcc -std=gnu11 -O2 -Wall -Wno-unused-function -I").word(this.runtime())
+            .word(this.code).say("-o").word(this.output).execute();
     }
 
     // The folder of the runtime: src/runtime, beside the folder that the transpiler is in.
@@ -31,17 +28,5 @@ class Gcc {
         let path = Text.create();
         if (size > 0) { path.addBytes(link, size); }
         return Path.of(path).folder().to(Text.of("../src/runtime")).clean().text();
-    }
-
-    // A text as one word of a shell command.
-    private quoted(text: Text): Text {
-        let word = Text.of("'");
-        let i = 0;
-        while (i < text.length()) {
-            if (text.at(i) == 39) { word.addLiteral("'\\''"); } else { word.add(text.at(i)); }
-            i = i + 1;
-        }
-        word.add(39);
-        return word;
     }
 }

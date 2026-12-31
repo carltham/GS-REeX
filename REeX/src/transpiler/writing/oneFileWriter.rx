@@ -1,0 +1,24 @@
+// Writes a program as one C file, for gcc.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/writing/output"
+import "transpiler/writing/programWriter"
+
+class OneFileWriter extends ProgramWriter {
+    whole(): Text {
+        let output = Output.create();
+        this.writeTitle(this.files().firstFile(), output);
+        output.putLine(Text.of("#include \"reex.h\"\n"));
+        this.writeShared(false, output);
+        for (one of this.classes()) {
+            this.writer(one, output).writeDescription();
+        }
+        for (one of this.classes()) {
+            this.writer(one, output).writeBodies();
+        }
+        this.writeStart(output);
+        return output.text();
+    }
+}

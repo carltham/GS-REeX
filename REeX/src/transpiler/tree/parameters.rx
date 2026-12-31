@@ -1,0 +1,53 @@
+// The parameters of a method.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/codeList"
+import "transpiler/common/place"
+import "transpiler/tree/program"
+import "transpiler/tree/typedName"
+
+class Parameters {
+    private listed: List<TypedName>;
+
+    factory create() { this.listed = List<TypedName>.create(); }
+
+    addParameter(parameter: TypedName): void { this.listed.add(parameter); }
+    listed(): List<TypedName> { return this.listed; }
+    count(): int { return this.listed.count(); }
+
+    // The types, as they are written in the program.
+    types(): Text {
+        let all = CodeList.create();
+        for (parameter of this.listed) {
+            all.addCode(parameter.type().text());
+        }
+        return all.text();
+    }
+
+    // Stops if a type is not known; place is that of the method.
+    checkTypes(program: Program, place: Place): void {
+        for (parameter of this.listed) {
+            program.typeRules().checkType(parameter.type(), place);
+        }
+    }
+
+    // For a C function: their types, declarations or names, added to a list.
+    addTypesInC(list: CodeList): void {
+        for (parameter of this.listed) {
+            list.addCode(parameter.type().inC());
+        }
+    }
+    addDeclarationsInC(list: CodeList): void {
+        for (parameter of this.listed) {
+            list.addCode(parameter.type().declares(Form.of("p_$1").with(parameter.name()).text()));
+        }
+    }
+    addNamesInC(list: CodeList): void {
+        for (parameter of this.listed) {
+            list.addCode(Form.of("p_$1").with(parameter.name()).text());
+        }
+    }
+}

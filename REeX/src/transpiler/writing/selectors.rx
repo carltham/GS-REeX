@@ -1,58 +1,40 @@
-// The names of all methods. The number of each is its place in the method tables. A name has
-// the same parameters and return type in the whole program (trial rule). A private method is not
-// among them: it is called straight away.
+// The names of all methods, in alphabetical order. The number of each is its place in the method
+// tables. A private method is not among them: it is called straight away.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
-import "transpiler/checking/programCheck"
-import "transpiler/common/form"
-import "transpiler/tree/method"
 import "transpiler/tree/named"
 import "transpiler/tree/names"
 import "transpiler/tree/program"
 
 class Selectors {
-    private found: Names;     // with the signature as code
     private sorted: Names;
 
     factory of(program: Program) {
-        this.found = Names.create();
-        ProgramCheck.of(program, this).check();
-        this.sorted = this.inOrder();
+        let found = Names.create();
+        for (one of program.declarations()) {
+            for (method of one.methods()) {
+                if (!method.isHidden() && !found.has(method.name())) { found.addNamed(Named.of(method.place(), method.name())); }
+            }
+        }
+        this.sorted = this.inOrder(found);
     }
 
     names(): Names { return this.sorted; }
     numberOf(name: Text): int { return this.sorted.indexOf(name); }
 
-    // Adds methods, which are checked too.
-    collectFrom(methods: List<Method>, program: Program): void {
-        for (method of methods) {
-            method.checkTypes(program, method.place());
-            if (!method.isHidden()) { this.collectMethod(method); }
-        }
-    }
-
-    private collectMethod(method: Method): void {
-        if (!this.found.has(method.name())) {
-            this.found.addNamed(Named.coded(method.place(), method.name(), method.type(), method.signature()));
-        } else if (!this.found.named(method.name()).code().equals(method.signature())) {
-            method.place().stop(Form.of("method '$1' must have the same parameters and return type everywhere in the program (trial rule)")
-                .with(method.name()).text());
-        }
-    }
-
     // The names in alphabetical order.
-    private inOrder(): Names {
+    private inOrder(found: Names): Names {
         let ordered = Names.create();
         let last = Text.create();
-        while (ordered.count() < this.found.count()) {
+        while (ordered.count() < found.count()) {
             let least = last;
-            for (named of this.found.all()) {
+            for (named of found.all()) {
                 let name = named.name();
                 if (this.isBefore(last, name) && (least.equals(last) || this.isBefore(name, least))) { least = name; }
             }
-            ordered.addNamed(Named.of(this.found.all().at(0).place(), least));
+            ordered.addNamed(Named.of(found.all().at(0).place(), least));
             last = least;
         }
         return ordered;

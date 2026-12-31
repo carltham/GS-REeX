@@ -1,0 +1,51 @@
+// A call with something before the dot: of a method, or of a factory if it is the name of a class.
+// What it is of says which kind of call translates it.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/expressions/calls/bytesCall"
+import "transpiler/tree/expressions/calls/bytesFactoryCall"
+import "transpiler/tree/expressions/calls/factoryCall"
+import "transpiler/tree/expressions/calls/listCall"
+import "transpiler/tree/expressions/calls/privateCall"
+import "transpiler/tree/expressions/calls/publicCall"
+import "transpiler/tree/expressions/expression"
+import "transpiler/writing/body"
+import "transpiler/writing/value"
+
+class MethodCall extends Expression {
+    private object: Expression;
+    private name: Text;
+    private arguments: List<Expression>;
+
+    factory of(place: Place, object: Expression, name: Text, arguments: List<Expression>) {
+        super.at(place);
+        this.object = object;
+        this.name = name;
+        this.arguments = arguments;
+    }
+
+    translate(body: Body): Value {
+        let class_ = this.object.onlyName();
+        if (class_.is("Bytes")) { return BytesFactoryCall.of(this.place(), this.name, this.arguments).translate(body); }
+        if (body.program().isClass(class_)) {
+            return FactoryCall.of(this.place(), class_, this.name, this.arguments).translate(body);
+        }
+        let object = this.object.translate(body);
+        if (!body.program().typeRules().isObject(object.type())) {
+            this.place().stop(Form.of("'$1' called on $2, which is not an object").with(this.name).with(object.type().text()).text());
+        }
+        if (object.type().is("Bytes")) {
+            return BytesCall.of(this.place(), this.object, this.name, this.arguments).translate(body);
+        }
+        if (object.type().isList()) { return ListCall.of(this.place(), object, this.name, this.arguments).translate(body); }
+        let declared = body.program().declared(object.type().text());
+        if (declared.hasOwn(this.name) && declared.own(this.name).isHidden()) {
+            return PrivateCall.of(this.place(), object, declared.own(this.name), this.arguments).translate(body);
+        }
+        return PublicCall.of(this.place(), object, this.name, this.arguments).translate(body);
+    }
+}

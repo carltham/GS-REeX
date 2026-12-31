@@ -3,17 +3,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/file"
+import "REeXPlus/form"
+import "REeXPlus/path"
 import "REeXPlus/text"
-import "transpiler/common/form"
-import "transpiler/common/path"
+import "transpiler/reading/importFolder"
 import "transpiler/reading/sourceFile"
 import "transpiler/tree/named"
-import "transpiler/tree/names"
 
 class ImportFolders {
-    private folders: Names;   // a name, and the path as its code
+    private folders: List<ImportFolder>;
 
-    factory of(folders: Names) { this.folders = folders; }
+    factory create() { this.folders = List<ImportFolder>.create(); }
+
+    addFolder(folder: ImportFolder): void { this.folders.add(folder); }
 
     // Where the file is, counted from the folder of the first file. One that is not in it is in a
     // folder with the name that it is imported from, or else beside the first file.
@@ -21,8 +23,8 @@ class ImportFolders {
         let path = Path.of(file.realPath());
         let place = path.countedFrom(Path.of(first.realPath()).folder());
         if (place.length() > 0) { return place; }
-        for (folder of this.folders.all()) {
-            place = path.countedFrom(Path.of(folder.code()).real());
+        for (folder of this.folders) {
+            place = path.countedFrom(Path.of(File.at(folder.path()).realPath()));
             if (place.length() > 0) { return Path.of(folder.name()).to(place).text(); }
         }
         return path.name();
@@ -35,9 +37,9 @@ class ImportFolders {
         let slash = 0;
         while (slash < name.length() && name.at(slash) != 47) { slash = slash + 1; }
         let path = Path.of(wanted.place().file()).folder().to(name);
-        for (folder of this.folders.all()) {
+        for (folder of this.folders) {
             if (slash + 1 < name.length() && folder.name().equals(name.slice(0, slash))) {
-                path = Path.of(folder.code()).to(name.slice(slash + 1, name.length()));
+                path = Path.of(folder.path()).to(name.slice(slash + 1, name.length()));
             }
         }
         path = Path.of(Form.of("$1.rx").with(path.text()).text()).clean();

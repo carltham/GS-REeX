@@ -3,27 +3,41 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/text"
-import "transpiler/tree/names"
+import "transpiler/writing/variable"
 
 class Scope {
-    private variables: Names;
+    private variables: List<Variable>;
     private outer: Scope;
     private inner: bool;
 
-    factory outermost() { this.variables = Names.create(); }
+    factory outermost() { this.variables = List<Variable>.create(); }
     factory within(outer: Scope) {
-        this.variables = Names.create();
+        this.variables = List<Variable>.create();
         this.outer = outer;
         this.inner = true;
     }
 
-    variables(): Names { return this.variables; }
+    variables(): List<Variable> { return this.variables; }
     outer(): Scope { return this.outer; }
     isInner(): bool { return this.inner; }
 
+    has(name: Text): bool {
+        for (variable of this.variables) {
+            if (variable.name().equals(name)) { return true; }
+        }
+        return false;
+    }
+
+    // The variable with a name; only when has() is true.
+    variableNamed(name: Text): Variable {
+        for (variable of this.variables) {
+            if (variable.name().equals(name)) { return variable; }
+        }
+    }
+
     // The scope that has a variable; the outermost if none has.
     scopeOf(name: Text): Scope {
-        if (this.variables.has(name) || !this.inner) { return this; }
+        if (this.has(name) || !this.inner) { return this; }
         return this.outer.scopeOf(name);
     }
 }

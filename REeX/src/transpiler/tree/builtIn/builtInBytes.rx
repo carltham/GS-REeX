@@ -1,0 +1,20 @@
+// The factories and the methods of Bytes, a built-in class.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/builtIn/builtInMethods"
+
+class BuiltInBytes {
+    private factories: BuiltInMethods;
+    private methods: BuiltInMethods;
+
+    factory at(place: Place) {
+        this.factories = BuiltInMethods.read(place, Text.of("create(size: int): Bytes; of(text: string): Bytes;"));
+        this.methods = BuiltInMethods.read(place, Text.of("length(): int; get(at: int): int; set(at: int, value: int): void;"));
+    }
+
+    ofClass(): BuiltInMethods { return this.factories; }
+    ofObject(): BuiltInMethods { return this.methods; }
+}

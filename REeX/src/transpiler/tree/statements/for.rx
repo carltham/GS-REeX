@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import "REeXPlus/form"
 import "REeXPlus/text"
-import "transpiler/common/form"
 import "transpiler/common/place"
 import "transpiler/tree/expressions/expression"
 import "transpiler/tree/statements/block"
@@ -30,20 +30,20 @@ class For extends Statement {
             this.place().stop(Form.of("for needs a list but got $1").with(list.type().text()).text());
         }
         let where = this.place().quotedInC(Text.of("for"));
-        body.emit(Text.of("{"));
-        body.enter();
-        let held = body.holdUnnamed(this.place(), list);
-        let count = body.temporary();
-        let i = body.temporary();
-        body.emit(Form.of("int32_t $1 = reex_list_count($2, $3);").with(count).with(held).with(where).text());
-        body.emit(Form.of("for (int32_t $1 = 0; $2 < $3; $4++) {").with(i).with(i).with(count).with(i).text());
-        body.enter();
+        body.lines().emit(Text.of("{"));
+        body.locals().enter();
+        let held = body.locals().holdUnnamed(this.place(), list);
+        let count = body.locals().temporary();
+        let i = body.locals().temporary();
+        body.lines().emit(Form.of("int32_t $1 = reex_list_count($2, $3);").with(count).with(held).with(where).text());
+        body.lines().emit(Form.of("for (int32_t $1 = 0; $2 < $3; $4++) {").with(i).with(i).with(count).with(i).text());
+        body.locals().enter();
         let code = Form.of("reex_list_at($1, $2, $3)").with(held).with(i).with(where).text();
-        body.declareFixed(this.place(), this.name, Value.of(code, list.type().element(), true));
+        body.locals().declareFixed(this.place(), this.name, Value.of(code, list.type().element(), true));
         this.block.writeTo(body);
-        body.leave();
-        body.emit(Text.of("}"));
-        body.leave();
-        body.emit(Text.of("}"));
+        body.locals().leave();
+        body.lines().emit(Text.of("}"));
+        body.locals().leave();
+        body.lines().emit(Text.of("}"));
     }
 }

@@ -1,0 +1,119 @@
+// The variables of a C function: they are declared, hold their objects, and release them. The
+// temporaries are numbered anew in each function, so that a change in one leaves the C code of the
+// others as it was.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import "REeXPlus/form"
+import "REeXPlus/text"
+import "transpiler/common/place"
+import "transpiler/tree/method"
+import "transpiler/tree/type"
+import "transpiler/tree/typeRules"
+import "transpiler/writing/codeLines"
+import "transpiler/writing/scope"
+import "transpiler/writing/value"
+import "transpiler/writing/variable"
+import "transpiler/writing/variables"
+
+class Locals {
+    private lines: CodeLines;
+    private rules: TypeRules;
+    private variables: Variables;
+    private temporaries: int;
+
+    factory within(lines: CodeLines, rules: TypeRules) {
+        this.lines = lines;
+        this.rules = rules;
+        this.variables = Variables.create();
+    }
+
+    // What is declared after enter() is released by leave().
+    enter(): void {
+        this.lines.inwards();
+        this.variables.enterBlock();
+    }
+    leave(): void {
+        this.releaseInnermost();
+        this.variables.leaveBlock();
+        this.lines.outwards();
+    }
+    releaseInnermost(): void { this.releaseScope(this.variables.innermost()); }
+
+    // A parameter holds a reference of its own while the call runs.
+    addParameters(method: Method): void {
+        for (parameter of method.parameters().listed()) {
+            let code = Form.of("p_$1").with(parameter.name()).text();
+            this.variables.declareParameter(parameter, code, method.place());
+            if (this.rules.isObject(parameter.type())) { this.lines.emit(Form.of("reex_retain($1);").with(code).text()); }
+        }
+    }
+
+    // The name of a new temporary.
+    temporary(): Text {
+        this.temporaries = this.temporaries + 1;
+        return Form.of("_t$1").withNumber(this.temporaries).text();
+    }
+
+    // The variable with a name, as a value.
+    variable(name: Text, place: Place): Value {
+        let found = this.variables.find(name, place);
+        return Value.of(found.code(), found.type(), false);
+    }
+
+    // The same, to give it another value.
+    changeable(name: Text, place: Place): Value {
+        if (this.variables.find(name, place).isFixed()) {
+            place.stop(Form.of("'$1' is given by the for, and cannot be changed").with(name).text());
+        }
+        return this.variable(name, place);
+    }
+
+    declare(place: Place, name: Text, value: Value, type: Type): void {
+        this.define(this.variables.declareNamed(place, name, type), value, type);
+    }
+
+    declareFixed(place: Place, name: Text, value: Value): void {
+        this.declare(place, name, value, value.type());
+        this.variables.find(name, place).fix();
+    }
+
+    // Holds an object in a variable that the program cannot name, and gives its name in C.
+    holdUnnamed(place: Place, value: Value): Text {
+        let code = this.temporary();
+        this.define(code, value, value.type());
+        this.variables.innermost().variables().add(Variable.of(place, Text.create(), value.type(), code));
+        return code;
+    }
+
+    // Declares a variable in C with a value. An object is held.
+    define(code: Text, value: Value, type: Type): void {
+        if (this.rules.isObject(type)) {
+            this.lines.emit(Form.of("reex_obj *$1 = $2;").with(code).with(value.kept()).text());
+        } else {
+            this.lines.emit(Form.of("$1 $2 = $3;").with(type.inC()).with(code).with(value.code()).text());
+        }
+    }
+
+    // Releases the variables of all scopes, before a return.
+    releaseAll(): void {
+        let scope = this.variables.innermost();
+        this.releaseScope(scope);
+        while (scope.isInner()) {
+            scope = scope.outer();
+            this.releaseScope(scope);
+        }
+    }
+
+    // Releases the variables of a scope, the last one first.
+    private releaseScope(scope: Scope): void {
+        let i = scope.variables().count();
+        while (i > 0) {
+            i = i - 1;
+            let variable = scope.variables().at(i);
+            if (this.rules.isObject(variable.type())) {
+                this.lines.emit(Form.of("reex_release($1);").with(variable.code()).text());
+            }
+        }
+    }
+}

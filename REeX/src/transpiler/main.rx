@@ -15,23 +15,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import "REeXPlus/arguments"
-import "transpiler/common/form"
-import "transpiler/common/path"
+import "REeXPlus/form"
+import "REeXPlus/path"
+import "transpiler/checking/programCheck"
 import "transpiler/gcc"
 import "transpiler/options"
 import "transpiler/reading/files"
-import "transpiler/writing/generator"
+import "transpiler/writing/codeFile"
+import "transpiler/writing/oneFileWriter"
+import "transpiler/writing/partsWriter"
 
 class Main {
     factory create() {
         let options = Options.read(Arguments.read());
-        let generator = Generator.of(Files.read(options.programFile(), options.folders()));
+        let files = Files.read(options.programFile(), options.folders());
+        ProgramCheck.of(files).check();
         if (options.parts().length() > 0) {
-            generator.writeParts(Path.of(options.parts()));
+            PartsWriter.of(files).writeParts(Path.of(options.parts()));
             platform("reex_end", 0);
         }
         let code = Form.of("$1.c").with(options.output()).text();
-        Path.of(code).save(generator.whole());
+        CodeFile.at(Path.of(code)).save(OneFileWriter.of(files).whole());
         let status = 0;
         if (!options.isOnlyC()) { status = Gcc.of(code, options.output()).build(); }
         platform("reex_end", status);
