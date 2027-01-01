@@ -188,6 +188,34 @@ static inline void reex_bytes_set(reex_obj *o, int32_t at, int32_t value, const 
     *reex_bytes_at(o, at, where) = (uint8_t)value;
 }
 
+/* An int in the four bytes from a position, in the order that the processor keeps them. */
+static inline uint8_t *reex_bytes_int_at(reex_obj *o, int32_t at, const char *where)
+{
+    if (at < 0 || at > reex_bytes_length(o, where) - 4)
+        reex_fatal("position outside the buffer", where);
+    return ((reex_bytes *)o)->data + at;
+}
+
+static inline int32_t reex_bytes_getInt(reex_obj *o, int32_t at, const char *where)
+{
+    int32_t value;
+    memcpy(&value, reex_bytes_int_at(o, at, where), sizeof value);
+    return value;
+}
+
+static inline void reex_bytes_setInt(reex_obj *o, int32_t at, int32_t value, const char *where)
+{
+    memcpy(reex_bytes_int_at(o, at, where), &value, sizeof value);
+}
+
+/* Copies a part of one buffer into another, or to another place in the same one. */
+static inline void reex_bytes_setPart(reex_obj *o, int32_t at, reex_obj *source, int32_t from, int32_t size, const char *where)
+{
+    if (size < 0 || at < 0 || from < 0 || at > reex_bytes_length(o, where) - size || from > reex_bytes_length(source, where) - size)
+        reex_fatal("position outside the buffer", where);
+    memmove(((reex_bytes *)o)->data + at, ((reex_bytes *)source)->data + from, (size_t)size);
+}
+
 /* A list of objects. Their places are in a byte buffer, which is changed for a
  * larger one when it is full, so that all memory goes through reex_new_sized. */
 typedef struct reex_list {

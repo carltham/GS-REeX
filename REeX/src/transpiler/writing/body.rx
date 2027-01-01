@@ -22,6 +22,7 @@ class Body {
     private lines: CodeLines;
     private locals: Locals;
     private lambdas: int;
+    private usesThis: bool;
 
     factory of(method: Method, program: Program, selectors: Selectors, output: Output) {
         this.method = method;
@@ -52,6 +53,10 @@ class Body {
     fileOutput(): Output { return this.output; }
     lines(): CodeLines { return this.lines; }
     locals(): Locals { return this.locals; }
+
+    // Whether it uses the object that it is a method of. A lambda keeps that object only if it does.
+    noteThis(): void { this.usesThis = true; }
+    isUsingThis(): bool { return this.usesThis; }
 
     // The number of the next lambda in it, from 1.
     nextLambda(): int {

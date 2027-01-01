@@ -1,5 +1,5 @@
 // Writes a lambda in C: a class of its own, with the object that the lambda is written in and the
-// variables outside that it reads as its fields.
+// variables outside that it reads as its fields. That object is kept only if the lambda uses it.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -21,6 +21,7 @@ class LambdaWriter {
     private outer: Body;
     private name: Text;
     private variables: LambdaVariables;
+    private usesThis: bool;
 
     factory of(place: Place, block: Block, outer: Body) {
         this.place = place;
@@ -33,7 +34,9 @@ class LambdaWriter {
     // Gives the code that creates its object, as an interface.
     writtenAs(type: Type): Value {
         let method = LambdaMethod.within(this.outer.inMethod(), this.place, this.name, this.block);
-        let written = Body.inside(this.outer, method, this.variables).translated();
+        let inner = Body.inside(this.outer, method, this.variables);
+        let written = inner.translated();
+        this.usesThis = inner.isUsingThis();
         this.writeStructure();
         this.outer.fileOutput().putAll(written);
         this.writeDescription(this.outer.program().declared(type.text()).methods().at(0));
@@ -71,8 +74,12 @@ class LambdaWriter {
     private creation(): Text {
         let created = this.outer.locals().temporary();
         let where = this.place.quotedInC(Text.of("lambda"));
-        let code = Form.of("({ reexs_$1 *$2 = (reexs_$1 *)reex_new(&reexc_$1, $3); $2->f_this = reex_retain(self); ")
+        let code = Form.of("({ reexs_$1 *$2 = (reexs_$1 *)reex_new(&reexc_$1, $3); ")
             .with(this.name).with(created).with(where).text();
+        if (this.usesThis) {
+            this.outer.noteThis();
+            code.addText(Form.of("$1->f_this = reex_retain(self); ").with(created).text());
+        }
         for (variable of this.variables.readOutside()) {
             let there = this.outer.locals().variable(variable.name(), this.place);
             let value = there.code();

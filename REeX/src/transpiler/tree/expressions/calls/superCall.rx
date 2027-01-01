@@ -46,6 +46,7 @@ class SuperCall extends Expression {
 
     private calling(method: Method, what: Text, body: Body): Value {
         let call = Call.from(body);
+        body.noteThis();
         call.addName(Text.of("self"));
         call.pass(this.arguments, method.parameters(), this.place(), what);
         return call.result(Form.of("$1($2)").with(method.nameInC()).with(call.passed()).text(), method.type());

@@ -12,7 +12,7 @@ class BuiltInBytes {
 
     factory at(place: Place) {
         this.factories = BuiltInMethods.read(place, Text.of("create(size: int): Bytes; of(text: string): Bytes;"));
-        this.methods = BuiltInMethods.read(place, Text.of("length(): int; get(at: int): int; set(at: int, value: int): void;"));
+        this.methods = BuiltInMethods.read(place, Text.of("length(): int; get(at: int): int; set(at: int, value: int): void; getInt(at: int): int; setInt(at: int, value: int): void; setPart(at: int, source: Bytes, from: int, size: int): void;"));
     }
 
     ofClass(): BuiltInMethods { return this.factories; }

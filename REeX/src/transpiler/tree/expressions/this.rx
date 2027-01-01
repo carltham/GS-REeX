@@ -10,6 +10,7 @@ import "transpiler/writing/value"
 
 class This extends Expression {
     translate(body: Body): Value {
+        body.noteThis();
         return Value.of(Text.of("self"), Type.of(body.inMethod().owner()), false);
     }
     isThis(): bool { return true; }
